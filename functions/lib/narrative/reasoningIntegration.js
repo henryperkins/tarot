@@ -12,7 +12,7 @@ import {
 } from './reasoning.js';
 
 import { sanitizeDisplayName } from './styleHelpers.js';
-import { pickOne, isProseMode } from './helpers.js';
+import { pickOne, isProseMode, sanitizeQuestionForNarrative } from './helpers.js';
 import { getSpreadKey } from '../readingQuality.js';
 
 // ============================================================================
@@ -199,8 +199,16 @@ export function buildReasoningAwareOpening(spreadName, userQuestion, context, re
 
   // Question-intent-aware opening
   const intentType = reasoning.questionIntent?.type || 'open';
-  const intentOpening = pickOne(INTENT_OPENINGS[intentType] || INTENT_OPENINGS.open, `intentOpening|${spreadName}|${userQuestion || ''}`);
-  parts.push(intentOpening);
+  const question = reasoning.questionDisposition === 'specific' ? sanitizeQuestionForNarrative(userQuestion) : '';
+  if (question) parts.push(`You wrote, “${question}”`);
+  const requestedOpening = {
+    reflection: 'As you move through the cards, notice which part of that question you see differently.',
+    preparation: 'Look for one part of your preparation that you can influence.',
+    action: 'Look for one step in the spread that you could try in this situation.',
+    comparison: 'Consider what each option would ask of you.',
+    perspective: 'Notice whether a different position changes how you see the situation.'
+  }[reasoning.questionIntent?.requestedHelp];
+  parts.push(requestedOpening || pickOne(INTENT_OPENINGS[intentType] || INTENT_OPENINGS.open, `intentOpening|${spreadName}|${userQuestion || ''}`));
 
   // Add arc preview if notable
   if (reasoning.narrativeArc?.key !== 'unfolding') {
@@ -424,7 +432,8 @@ export async function buildReadingWithReasoning(payload, baseBuilder, options = 
     userQuestion,
     context,
     themes,
-    spreadKey
+    spreadKey,
+    { questionDisposition: options.questionDisposition, requestedHelp: options.requestedHelp }
   );
 
   // Step 2: Attach reasoning to payload for builder access

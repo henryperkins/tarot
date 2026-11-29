@@ -174,7 +174,7 @@ export function buildUserPrompt(
     thematicLines.push('- Major Arcana have elemental associations but do not belong to a suit. Do not substitute element totals for suit counts; for example, a Water-associated Major is not a Cups card. Pentacles includes the Disks/Coins deck labels.');
   }
   if (context && context !== 'general') {
-    thematicLines.push(`- Context lens: Focus the narrative through ${getContextDescriptor(context)}`);
+    thematicLines.push(`- Context lens: ${getContextDescriptor(context)}`);
   }
   if (activeThemes.suitFocus) thematicLines.push(`- ${activeThemes.suitFocus}`);
   if (activeThemes.archetypeDescription) thematicLines.push(`- ${activeThemes.archetypeDescription}`);
@@ -187,6 +187,14 @@ export function buildUserPrompt(
   const focusSelection = promptOptions.contextSelection || resolveContextSelection({
     userQuestion, reflectionsText, cardsInfo, decisionPaths: paths, focusAreas: rawFocusAreas
   }, spreadKey);
+  const requestedHelp = {
+    reflection: 'reflection',
+    comparison: 'compare the named options',
+    preparation: 'preparation',
+    action: 'one manageable step',
+    perspective: 'another perspective'
+  }[focusSelection.requestedHelp];
+  if (requestedHelp) thematicLines.push(`- Requested help: ${requestedHelp}`);
   const sanitizedFocusAreas = selectPromptFocusAreas(
     promptOptions.focusAreasForPrompt ?? rawFocusAreas, focusSelection
   );

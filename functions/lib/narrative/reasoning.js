@@ -1091,11 +1091,19 @@ export function buildEmphasisMap(cardsInfo, reasoning) {
  * @param {string} context - Reading context (love, career, etc.)
  * @param {Object} themes - Theme analysis from spread analysis
  * @param {string} spreadKey - Spread type identifier
+ * @param {Object} questionContext - Current question disposition and requested help, when resolved.
  * @returns {Object} Complete reasoning chain
  */
-export function buildReadingReasoning(cardsInfo, userQuestion, context, themes, spreadKey = 'general') {
+export function buildReadingReasoning(cardsInfo, userQuestion, context, themes, spreadKey = 'general', questionContext = {}) {
   // Step 1: Analyze the question
   const questionIntent = analyzeQuestionIntent(userQuestion);
+  const requestedHelp = questionContext.requestedHelp;
+  const intentType = { comparison: 'decision', reflection: 'understanding', perspective: 'understanding', action: 'exploration', preparation: 'exploration' }[requestedHelp];
+  if (intentType) {
+    questionIntent.type = intentType;
+    questionIntent.typeDescription = QUESTION_PATTERNS[intentType].description;
+    questionIntent.requestedHelp = requestedHelp;
+  }
 
   // Step 2: Identify narrative arc
   const narrativeArc = identifyNarrativeArc(cardsInfo);
@@ -1123,6 +1131,7 @@ export function buildReadingReasoning(cardsInfo, userQuestion, context, themes, 
 
   return {
     questionIntent,
+    questionDisposition: questionContext.questionDisposition,
     narrativeArc,
     tensions,
     throughlines,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { performSpreadAnalysis } from '../functions/lib/spreadAnalysisOrchestrator.js';
+import { detectForecastTimeframe, performSpreadAnalysis } from '../functions/lib/spreadAnalysisOrchestrator.js';
 import { buildOpenAIResponsesPrompts } from '../functions/lib/narrativeBackends.js';
 import { buildQualityRetrievalSummary, retrievePassagesWithQuality } from '../functions/lib/graphRAG.js';
 import { collectGraphRAGAlerts } from '../functions/lib/graphRAGAlerts.js';
@@ -21,6 +21,32 @@ function quiet(t) {
 }
 
 const buildPrompts = (env, spreadInfo, cardsInfo, analysis) => buildOpenAIResponsesPrompts({ ...env }, { spreadInfo, cardsInfo, analysis, userQuestion: QUESTION }, 'orchestrator-test');
+
+test('recognizes current-period outlooks for named subjects and keeps past events out', () => {
+  for (const [question, expected] of [
+    ['How will Mercury retrograde affect me this month?', 30],
+    ['What do the transits suggest for this week?', 14],
+    ['Which direction should the team take this quarter?', 90],
+    ['What effect will Mercury have on me this month?', 30],
+    ['I was wondering what should I focus on this week?', 14],
+    ['What could the retrograde have affected this month?', null],
+    ['What could I have written this week?', null],
+    ['What did the transits suggest this week?', null],
+    ['We opened a can of paint this week.', null],
+    ['What will the team need? Our plans changed this week.', null]
+  ]) {
+    assert.equal(detectForecastTimeframe(question), expected, question);
+  }
+});
+
+test('a prospective transit question returns the requested ephemeris forecast', async t => {
+  quiet(t);
+  const analysis = await performSpreadAnalysis(SINGLE, draw([['Two of Cups', 'Theme']]), {
+    userQuestion: 'What do the transits suggest for this week?',
+    referenceTime: '2026-01-08T12:00:00.000Z'
+  }, 'transit-outlook', {});
+  assert.equal(analysis.ephemerisForecast?.forecastDays, 14);
+});
 
 for (const [label, env] of [['keyword', ENABLED], ['semantic', { ...ENABLED, ENABLE_SEMANTIC_SCORING: 'true' }]]) {
   test(`a spread without patterns reports no_patterns_detected without retrieving (${label})`, async t => {

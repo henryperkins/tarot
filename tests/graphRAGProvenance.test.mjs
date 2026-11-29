@@ -166,6 +166,15 @@ describe('below-threshold passages keep their qualification in the prompt', () =
     passages: [{ ...weakPayload.passages[0], relevanceScore: 0.8, belowRelevanceThreshold: undefined }]
   };
 
+  it('renders a verified payload even when no themes were supplied', () => {
+    const options = { env: { GRAPHRAG_ENABLED: 'true' }, graphRAGPayload: weakPayload };
+    const expected = buildGraphRAGReferenceBlock('threeCard', {}, options);
+    assert.match(expected, /<reference>/);
+    for (const themes of [undefined, null]) {
+      assert.equal(buildGraphRAGReferenceBlock('threeCard', themes, options), expected);
+    }
+  });
+
   it('marks a weakly matched passage as card background, not evidence', () => {
     const block = buildGraphRAGReferenceBlock('threeCard', {}, {
       env: { GRAPHRAG_ENABLED: 'true' },

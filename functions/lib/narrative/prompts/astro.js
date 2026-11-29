@@ -35,7 +35,7 @@ export function shouldIncludeAstroInsights(cardsInfo = [], themes = {}, userQues
   ].includes(timingType);
 
   // Unqualified sign and season have ordinary meanings unrelated to astrology.
-  const intentAstro = /\b(?:astrology|astrological|planets?|planetary|transits?|retrogrades?|eclipses?|moon|lunar|solar\s+return|horoscopes?|zodiac|equinox(?:es)?|solstices?)\b/iu
+  const intentAstro = /\b(?:astrology|astrological|planets?|planetary|transits?|retrogrades?|eclipses?|moon|lunar|solar\s+return|horoscopes?|zodiac|(?:rising|sun|star)[\s-]+signs?|equinox(?:es)?|solstices?)\b/iu
     .test(userQuestion || '');
 
   // Moon phase weighting: New Moon and Full Moon are pivotal moments that

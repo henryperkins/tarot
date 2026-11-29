@@ -319,6 +319,12 @@ const FUZZY_MINOR_RANKS = new Set([
   ...Object.keys(ROMAN_NUMERALS),
   ...Object.values(ROMAN_NUMERALS)
 ].filter(Boolean).map(rank => rank.toLowerCase()));
+const ELEMENT_WORDS = new Set(['air', 'fire', 'water', 'earth']);
+
+function splitMinorTitle(title) {
+  const match = /^(?:the\s+)?([a-z0-9]+)\s+of\s+([a-z]+)[.!?,;:]?$/i.exec(title);
+  return match ? { rank: match[1].toLowerCase(), suit: match[2].toLowerCase() } : null;
+}
 
 function normalizeForFuzzy(value = '') {
   if (!value || typeof value !== 'string') return '';
@@ -394,6 +400,7 @@ function extractCardCandidates(text = '') {
     candidates.set(normalized, {
       text: cleaned,
       normalized,
+      parts: splitMinorTitle(cleaned),
       explicit: Boolean(explicit)
     });
   };
@@ -454,6 +461,7 @@ function buildFuzzyAliasEntries(deckStyle = 'rws-1909') {
       canonical,
       normalized,
       normalizedAlias,
+      parts: splitMinorTitle(name),
       isEpithet
     });
   });
@@ -477,11 +485,48 @@ function buildFuzzyAliasEntriesForAliases(aliases = []) {
       alias,
       normalized,
       normalizedAlias,
+      parts: splitMinorTitle(alias),
       isEpithet: AMBIGUOUS_THOTH_EPITHETS.has(normalizedAlias)
     });
   });
 
   return entries;
+}
+
+function isAdjacentSwap(observed, expected) {
+  if (observed.length !== expected.length) return false;
+  for (let i = 0; i + 1 < expected.length; i++) {
+    if (observed[i] !== expected[i]) {
+      return observed[i] === expected[i + 1] && observed[i + 1] === expected[i]
+        && observed.slice(i + 2) === expected.slice(i + 2);
+    }
+  }
+  return false;
+}
+
+function minorTitleDistance(observed, expected) {
+  if (!observed || ELEMENT_WORDS.has(observed.rank)) return Infinity;
+  let rankDistance = 0;
+  if (observed.rank !== expected.rank) {
+    // Shorthand and other real ranks already have an unambiguous identity.
+    if (FUZZY_MINOR_RANKS.has(observed.rank) || expected.rank.length < 3 || /^[ivx\d]+$/.test(expected.rank)) return Infinity;
+    // Short ranks permit recognizable transpositions such as Pgae. Arbitrary
+    // substitutions in short words would turn ordinary prose into card names.
+    if (isAdjacentSwap(observed.rank, expected.rank)) rankDistance = 1;
+    else {
+      // Keep the initial of a longer rank so "Light" and "Weight" cannot
+      // satisfy "Eight" on the strength of the same trailing letters.
+      if (observed.rank[0] !== expected.rank[0]) return Infinity;
+      const limit = getFuzzyMaxDistance(Math.max(observed.rank.length, expected.rank.length));
+      if (!limit || Math.abs(observed.rank.length - expected.rank.length) > limit) return Infinity;
+      rankDistance = levenshteinDistance(observed.rank, expected.rank);
+      if (rankDistance > limit) return Infinity;
+    }
+  }
+  const suitLimit = Math.max(1, getFuzzyMaxDistance(expected.suit.length));
+  if (Math.abs(observed.suit.length - expected.suit.length) > suitLimit) return Infinity;
+  const suitDistance = isAdjacentSwap(observed.suit, expected.suit) ? 1 : levenshteinDistance(observed.suit, expected.suit);
+  return suitDistance <= suitLimit ? rankDistance + suitDistance : Infinity;
 }
 
 function findBestFuzzyAliasMatch(candidate, aliasEntries) {
@@ -494,7 +539,11 @@ function findBestFuzzyAliasMatch(candidate, aliasEntries) {
     if (maxDistance === 0) return;
     if (Math.abs(candidate.normalized.length - entry.normalized.length) > maxDistance) return;
 
-    const distance = levenshteinDistance(candidate.normalized, entry.normalized);
+    // Match the two components of a minor alias independently. "Wheel of
+    // Fortune" and other major titles keep their whole-name matching rules.
+    const distance = entry.parts && FUZZY_MINOR_RANKS.has(entry.parts.rank)
+      ? minorTitleDistance(candidate.parts, entry.parts)
+      : levenshteinDistance(candidate.normalized, entry.normalized);
     if (distance <= maxDistance && (!best || distance < best.distance)) {
       best = { entry, distance };
     }

@@ -33,6 +33,13 @@ test('local fallback opening bridge does not redirect a specific current context
   assert.ok(!opening.includes('Love & relationships'));
 });
 
+test('a request to reflect on career or work does not become a choice in the local synthesis', async () => {
+  const question = 'What should I reflect on about my career or work?';
+  const result = await compose('career', question);
+  assert.ok(result.reading.includes(question));
+  assert.doesNotMatch(result.reading, /you asked about a choice/i);
+});
+
 test('generic fallback readings can still draw on saved focus', async () => {
   const result = await compose('general', 'Any guidance?');
   assert.ok(result.reading.includes('Love & relationships'));

@@ -81,7 +81,7 @@ export function buildGraphRAGReferenceBlock(spreadKey, themes, options = {}) {
     let retrievedPassages = (Array.isArray(payload?.passages) ? payload.passages : [])
       .map(passage => projectPassageForDeck(passage, deckStyle, { cardsInfo: options.cardsInfo }))
       .filter(passage => passage && isPassageEligibleForSensitiveContext(passage, options.sensitiveContext)
-        && !repeatsSuitHighlight(passage, themes.knowledgeGraph?.narrativeHighlights));
+        && !repeatsSuitHighlight(passage, themes?.knowledgeGraph?.narrativeHighlights));
     let formattedPassages = null;
 
     if (retrievedPassages.length > 0) {

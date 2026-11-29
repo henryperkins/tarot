@@ -797,6 +797,46 @@ test('explicit allergy and ambiguous medical restrictions are omitted but ordina
   assert.deepEqual(choose('Career choices', 'I dislike shellfish'), []);
 });
 
+test('the subject of the current question governs food preferences independently of saved focus and communication style', () => {
+  const candidates = [
+    note('meals', 'I prefer simple meals', { keywords: ['violin', 'audition'] }),
+    note('style', 'I prefer concise explanations', { category: 'communication' })
+  ];
+  for (const focusAreas of [[], ['Romance']]) {
+    for (const [userQuestion, expected] of [
+      ['What simple step could help me prepare for my violin audition?', ['style']],
+      ['What simple meals should I prepare?', ['meals', 'style']],
+      ['What simple meals can I prepare?', ['meals', 'style']],
+      ['What could help me plan a meal?', ['meals', 'style']]
+    ]) {
+      const sources = prepareReadingContextSources({ userQuestion, focusAreas });
+      const contextSelection = resolveContextSelection({ sources }, 'threeCard');
+      assert.deepEqual(selection.selectMemoriesForReading(candidates, { sources, contextSelection }).selectedIds,
+        expected, JSON.stringify({ userQuestion, focusAreas }));
+    }
+  }
+  assert.deepEqual(choose('Shellfish?', 'I dislike shellfish'), ['target']);
+  assert.deepEqual(choose('How can I plan meals? I am not asking about shellfish.', 'I dislike shellfish'), []);
+  assert.deepEqual(choose('I prefer concise explanations', 'I prefer simple meals'), []);
+  assert.deepEqual(choose('My career choices', 'Career choices; I prefer simple meals'), []);
+  assert.deepEqual(choose('I am 42.', 'I am 42; I prefer simple meals'), []);
+});
+
+test('shared pronouns and auxiliaries cannot authorize an unrelated food memory through a reflection', () => {
+  for (const [userQuestion, reflectionsText] of [
+    ['How can we prepare for our violin audition?', 'We prefer simple meals.'],
+    ['I have a violin audition. How can I prepare?', 'I have simple meals after work.'],
+    ["We've scheduled our violin audition.", "We've cooked simple meals."]
+  ]) {
+    const sources = prepareReadingContextSources({ userQuestion, reflectionsText });
+    const contextSelection = resolveContextSelection({ sources }, 'threeCard');
+    assert.equal(contextSelection.queryCoverage.find(row => row.id === 'reflections').included, false, userQuestion);
+    assert.deepEqual(selection.selectMemoriesForReading([note('meal', 'I prefer simple meals')], {
+      sources, contextSelection
+    }).selectedIds, [], userQuestion);
+  }
+});
+
 test('full compatible spans authorize memory independently of the query budget', () => {
   const sources = [
     { id: 'question', kind: 'question', text: 'How can I prepare for my career change?' },

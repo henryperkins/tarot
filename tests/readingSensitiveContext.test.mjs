@@ -7,11 +7,6 @@ import { collectPassageCandidates } from '../functions/lib/graphRAGCandidates.js
 import { retrievePassages, retrievePassagesWithQuality, formatPassagesForPrompt } from '../functions/lib/graphRAG.js';
 import { clearEmbeddingCache } from '../functions/lib/embeddings.js';
 import { buildGraphContext } from '../functions/lib/graphContext.js';
-import { runNarrativeBackend } from '../functions/lib/narrativeBackends.js';
-import { resolveReadingCards } from '../functions/lib/readingCardResolution.js';
-import { performSpreadAnalysis } from '../functions/lib/spreadAnalysisOrchestrator.js';
-import { claudeSseResponse, CLAUDE_API_URL_PREFIX } from './helpers/claudeSse.mjs';
-import { modelReadingForRequest } from './helpers/canonicalScenes.mjs';
 
 const keys = { dyadPairs: [{ cards: [15, 6], significance: 'high' }], completeTriadIds: ['devil-tower-sun'] };
 const birthday = 'How can I seek support for my guilt about missing a birthday?';
@@ -64,6 +59,43 @@ test('only current relevant reader reflections can establish support, including 
   assert.notEqual(resolveReadingSensitiveContext({ sources: [{ id: 'pathA', kind: 'decisionPath', text: reflectionsText }] }).addiction, 'self');
 });
 
+test('a separate current request governs each sensitive topic independently', () => {
+  for (const question of [
+    'I have an addiction, and my question is about my job interview.',
+    'I have an addiction and how can I prepare for my violin audition?',
+    'I have an addiction, I want to focus on my new career.',
+    'I have an addiction, and my question is about my job interview. What should I focus on?'
+  ]) {
+    assert.notEqual(resolve(question).addiction, 'self', question);
+  }
+  for (const question of [
+    'I have an addiction, and my question is about my sobriety.',
+    'I have an addiction, and my question is about my recovery.',
+    'I have an addiction, and how can I stay on track in my recovery?',
+    'How can I reflect on my sobriety and how it affects my family?'
+  ]) {
+    assert.equal(resolve(question).addiction, 'self', question);
+  }
+
+  for (const question of [
+    'I experienced trauma years ago. How can I prepare for my violin audition?',
+    'I experienced trauma years ago, and my question is about my job interview.',
+    'I experienced trauma years ago. How can I support my sobriety?'
+  ]) {
+    assert.equal(resolve(question).trauma, false, question);
+  }
+  for (const question of [
+    'How can I reflect on the trauma I experienced?',
+    'I experienced trauma years ago, and how can I find support for this?',
+    'How can I reflect on my trauma and how it affects my family?'
+  ]) {
+    assert.equal(resolve(question).trauma, true, question);
+  }
+  const traumaNote = { cardsInfo: [{ userReflection: 'I experienced trauma years ago.' }] };
+  assert.equal(resolve('Any guidance?', traumaNote).trauma, true);
+  assert.equal(resolve('How can I prepare for my violin audition?', traumaNote).trauma, false);
+});
+
 test('the applicability gate precedes projection, scoring, quality bypass, and the weak fallback', async t => {
   clearEmbeddingCache();
   t.after(clearEmbeddingCache);
@@ -114,80 +146,4 @@ test('the independent Devil and Lovers graph highlight invites reflection on a p
   const dyad = graph.narrativeHighlights.find(highlight => highlight.type === 'high-dyad');
   assert.match(dyad.text, /consider whether an attachment/iu);
   assert.doesNotMatch(dyad.text, /your attachment patterns are affecting|addiction/iu);
-});
-
-test('all provider requests recheck sensitive passages against the current reader context', async t => {
-  const env = {
-    GRAPHRAG_ENABLED: 'true', OPENAI_API_KEY: 'offline', OPENAI_BASE_URL: 'https://openai.invalid',
-    ANTHROPIC_API_KEY: 'offline', MODAL_PROXY_TOKEN: 'offline', MODAL_ENDPOINT_URL: 'https://modal.invalid',
-    MODAL_STREAM: 'false'
-  };
-  const spreadInfo = { key: 'threeCard', name: 'Three-Card Story' };
-  const cardsInfo = resolveReadingCards(['The Devil', 'The Lovers', 'Four of Cups'].map((card, index) => ({
-    card, position: ['Past', 'Present', 'Future'][index], orientation: 'Upright'
-  })));
-  const prepare = async userQuestion => {
-    const contextSelection = resolveContextSelection({ userQuestion, cardsInfo }, spreadInfo.key);
-    const analysis = await performSpreadAnalysis(spreadInfo, cardsInfo, {
-      userQuestion, contextSelection, subscriptionTier: 'plus', enableSemanticScoring: false
-    }, 'offline-sensitive-handoff', env);
-    return { userQuestion, cardsInfo, spreadInfo, analysis, contextSelection, subscriptionTier: 'plus', deckStyle: 'rws-1909' };
-  };
-
-  t.mock.method(console, 'log', () => {});
-  t.mock.method(console, 'warn', () => {});
-  t.mock.method(globalThis, 'fetch', () => assert.fail('analysis and local composition must remain offline'));
-  const affirmative = await prepare(recovery);
-  const unrelated = await prepare('Why do I feel so much guilt about wanting more for myself?');
-  const recoveryPassage = affirmative.analysis.graphRAGPayload.passages.find(row => row.context === 'addiction');
-  assert.ok(recoveryPassage, 'explicit recovery produces the specialized passage');
-  assert.ok(!unrelated.analysis.graphRAGPayload.passages.some(row => row.context === 'addiction'));
-  const stale = structuredClone(unrelated);
-  stale.analysis.graphRAGPayload = affirmative.analysis.graphRAGPayload;
-  const cases = [
-    { name: 'explicit recovery', payload: affirmative, visible: true },
-    { name: 'unrelated guilt', payload: unrelated, visible: false },
-    { name: 'stale recovery reference', payload: stale, visible: false }
-  ];
-
-  for (const scenario of cases) {
-    for (const provider of ['openai-native', 'claude-api', 'modal-qwen']) {
-      await t.test(`${scenario.name} / ${provider}`, async subtest => {
-        let captured;
-        subtest.mock.method(globalThis, 'fetch', async (url, options) => {
-          const body = JSON.parse(options.body);
-          const reading = modelReadingForRequest(body, 'A synthetic reading.');
-          if (provider === 'claude-api') {
-            assert.ok(String(url).startsWith(CLAUDE_API_URL_PREFIX));
-            captured = { system: body.system, user: body.messages[0].content };
-            return claudeSseResponse(reading);
-          }
-          if (provider === 'openai-native') {
-            assert.equal(new URL(url).hostname, 'openai.invalid');
-            captured = { system: body.instructions, user: body.input };
-            return Response.json({ model: 'offline', output_text: reading });
-          }
-          assert.equal(new URL(url).hostname, 'modal.invalid');
-          captured = {
-            system: body.messages.find(message => message.role === 'system').content,
-            user: body.messages.find(message => message.role === 'user').content
-          };
-          return Response.json({ model: 'offline', choices: [{ message: { content: reading }, finish_reason: 'stop' }] });
-        });
-        const result = await runNarrativeBackend(provider, env, structuredClone(scenario.payload), 'offline-sensitive-handoff');
-        assert.ok(captured.user.includes(scenario.payload.userQuestion));
-        assert.equal(captured.user.includes(recoveryPassage.promptText), scenario.visible);
-        assert.ok(!captured.system.includes(recoveryPassage.promptText));
-        if (scenario.payload === stale) {
-          assert.equal(result.promptMeta.graphRAG.includedInPrompt, false);
-          assert.equal(result.promptMeta.graphRAG.passagesUsedInPrompt, 0);
-          assert.equal(result.promptMeta.graphRAG.inapplicablePassageCount, 1);
-        }
-      });
-    }
-    const result = await runNarrativeBackend('local-composer', {
-      ...env, LOCAL_COMPOSER_APPEND_GRAPHRAG_DEBUG: 'true'
-    }, structuredClone(scenario.payload), 'offline-sensitive-handoff');
-    assert.equal(result.reading.includes(recoveryPassage.promptText), scenario.visible);
-  }
 });

@@ -1,4 +1,6 @@
+import { prepareReadingContextSources } from './readingContextSources.js';
 import { excludedContextRanges } from './readingContextVocabulary.js';
+import { describeReadingQuestion } from './readingQuestionContext.js';
 
 // Admission for first-person recovery material is intentionally narrow. These
 // signals recognize an explicit current statement; ambiguity falls back to the
@@ -23,19 +25,24 @@ const UNCERTAIN = /\b(?:if|whether|maybe|perhaps|might|(?:could|may) (?:be|have)
 const DENIAL_OR_ATTRIBUTION = /\b(?:not|never|no longer|used to|don't|didn't|doesn't|said|says|told|thinks|believes|called|calls|quote|quoted|suppose|imagine|pretend)\b|["“”]|(?:^|\s)'(?:i |my )/u;
 // Allow a current note to clarify a question wholly about the reader's own
 // unspecified recovery. Additional subjects ("after surgery", etc.) do not fit.
-const ASKS_ABOUT_OWN_RECOVERY = /^(?:how (?:can|could|do|might|should) i |what (?:can|could|should) i do to )(?:stay on track (?:in|with)|(?:find|get|seek) support (?:with|for)|support|sustain|maintain|focus on) my (?:own )?recovery[?.!]*$/iu;
+const ASKS_ABOUT_OWN_RECOVERY = /^(?:(?:how (?:can|could|do|might|should) i |what (?:can|could|should) i do to )(?:stay on track (?:in|with)|(?:find|get|seek) support (?:with|for)|support|sustain|maintain|focus on)|my question is about|i (?:want|need) to (?:ask about|focus on)) my (?:own )?recovery[?.!]*$/iu;
 const ASKS_FOR_SUPPORT = /^(?:how (?:can|could|do|should) i (?:find|get|seek|ask for) (?:help|support)|who (?:can|could|should) i (?:ask|turn to) for (?:help|support))(?: (?:with|for) (?:this|that|it))?$/iu;
-// Only a complete, open-ended question lets a note establish a sensitive topic.
-const OPEN_REQUEST = /^(?:(?:(?:any|some|general|what)\s+)?(?:guidance|insight|advice|direction|clarity|message)(?: for me)?|what (?:should|can|could) i (?:focus on|consider|reflect on|do|know)|what (?:do i need to know|needs my attention|would help me)|how (?:can|could|should) i (?:move forward|deal with (?:this|that|it)))(?: (?:right now|today))?[?.!]*$/iu;
 
-function hasSeparateUnrelatedRequest(text) {
-  // A self-disclosure can be background to a later, different ask. Honor a
-  // separate final question or explicit "but my question is..." redirection.
-  const clauses = text.split(/[.?!;\n]+|,?\s+but\s+/iu).map(clause => clause.trim()).filter(Boolean);
-  const ask = clauses.at(-1) || '';
-  if (clauses.length < 2 || !/^(?:what|where|how|when|which|why|who|should|can|could|my question|i (?:want|need) to (?:ask|focus))\b/iu.test(ask)) return false;
-  return !ADDICTION.test(ask.toLowerCase()) && !ASKS_ABOUT_OWN_RECOVERY.test(ask) && !ASKS_FOR_SUPPORT.test(ask)
-    && !OPEN_REQUEST.test(ask);
+// Commas and "and" can join a new request or simply continue its subject
+// ("my trauma and how it affects me"). Split only before an independent ask.
+const REQUEST_BOUNDARY = /[.?!;\n]+|,?\s+but\s+|(?:,\s*(?:and\s+)?|\s+and\s+)(?=(?:my question|i (?:want|need) to (?:ask|focus)|(?:what|where|how|when|which|why|who) (?:am|are|is|can|could|do|does|did|might|should|will|would)|(?:can|could|should) (?:i|we|you))\b)/iu;
+
+function hasSeparateUnrelatedRequest(text, topic) {
+  const clauses = text.split(REQUEST_BOUNDARY).map(clause => clause.trim()).filter(Boolean);
+  // An open follow-up such as "What should I focus on?" keeps the subject
+  // of the preceding request, including an explicit shift away from a topic.
+  for (let i = clauses.length - 1; i > 0; i--) {
+    const ask = clauses[i];
+    if (!/^(?:what|where|how|when|which|why|who|should|can|could|my question|i (?:want|need) to (?:ask|focus))\b/iu.test(ask)) continue;
+    if (topic.test(ask.toLowerCase()) || (topic === ADDICTION && ASKS_ABOUT_OWN_RECOVERY.test(ask))) return false;
+    if (!ASKS_FOR_SUPPORT.test(ask) && describeReadingQuestion(ask).questionDisposition === 'specific') return true;
+  }
+  return false;
 }
 
 function evidence(text) {
@@ -70,14 +77,15 @@ function traumaEvidence(text) {
 }
 
 /** Private, request-local permission. Only accepted current reader text is evidence. */
-export function resolveReadingSensitiveContext({ sources = [], contextSelection } = {}) {
+export function resolveReadingSensitiveContext(input = {}) {
+  const sources = input.sources ?? prepareReadingContextSources(input);
   const question = sources.find(source => source.kind === 'question')?.text || '';
   let addiction = evidence(question);
-  if (addiction === 'self' && hasSeparateUnrelatedRequest(question)) addiction = 'unconfirmed';
+  if (addiction === 'self' && hasSeparateUnrelatedRequest(question, ADDICTION)) addiction = 'unconfirmed';
   const notes = sources.filter(source => source.kind === 'reflection' || source.kind === 'cardReflection');
+  const selected = input.contextSelection;
   const relevantNote = note => !question.trim() || (
-    OPEN_REQUEST.test(question.trim())
-    && contextSelection?.source === 'reflections' && contextSelection.selectedSourceIds?.includes(note.id)
+    selected?.source === 'reflections' && selected.selectedSourceIds?.includes(note.id)
   );
   const decisions = notes.map(source => ({ source, status: evidence(source.text) }));
   if (decisions.some(note => note.status === 'excluded')) addiction = 'excluded';
@@ -93,7 +101,8 @@ export function resolveReadingSensitiveContext({ sources = [], contextSelection 
   const noteTrauma = notes.map(note => ({ note, status: traumaEvidence(note.text) }));
   const traumaExcluded = questionTrauma === 'excluded' || noteTrauma.some(({ status }) => status === 'excluded');
   const trauma = !traumaExcluded && (
-    questionTrauma === 'explicit' || noteTrauma.some(({ note, status }) => status === 'explicit' && relevantNote(note))
+    (questionTrauma === 'explicit' && !hasSeparateUnrelatedRequest(question, TRAUMA_TOPIC))
+    || noteTrauma.some(({ note, status }) => status === 'explicit' && relevantNote(note))
   );
   return Object.freeze({ addiction, trauma });
 }

@@ -1,5 +1,6 @@
 import { CONTEXT_KEYWORDS, GRAPH_RAG_CONTEXT_KEYWORDS, contextPhraseMatches, excludedContextRanges } from './readingContextVocabulary.js';
 import { sliceContextUnicode } from './readingContextSources.js';
+import { findReadingSubjectOffset, readingSubjectWords } from './readingQuestionContext.js';
 
 const ALL_KEYWORDS = [...Object.values(CONTEXT_KEYWORDS).flat(), ...Object.values(GRAPH_RAG_CONTEXT_KEYWORDS).flat()];
 // A complete negative clause is safer than a window that can change its scope.
@@ -40,6 +41,8 @@ export function projectReadingContextSpans(sources = [], selection = {}) {
   ];
   const selectedPhrases = new Set(selectedKeywords.flatMap(keyword => contextPhraseMatches(keyword, [keyword]).map(match => match.phrase)));
   const hasTopic = Boolean(selection.context && selection.context !== 'general' || selection.graphRAGContext && selection.graphRAGContext !== 'general');
+  const questionWords = selection.source === 'question' && !hasTopic
+    ? readingSubjectWords(sources.find(source => source.kind === 'question')?.text || '') : null;
   return sources.map(source => {
     const spans = extractReadingContextSpans(source.text).flatMap(span => {
       const matches = contextPhraseMatches(span.text, ALL_KEYWORDS);
@@ -51,7 +54,18 @@ export function projectReadingContextSpans(sources = [], selection = {}) {
       const excludedTopic = contextPhraseMatches(span.text, excludedKeywords).length > 0;
       const savedIgnored = source.kind === 'savedFocus' && selection.source !== 'focusAreas';
       if (savedIgnored || explicitExclusion && !topical.length || excludedTopic && !topical.length || hasTopic && conflicting && !topical.length) return [];
-      return [{ ...span, kind: topical.length ? conflicting ? 'mixed' : 'topical' : 'neutral', classificationSupport: /[^\p{Script=Latin}\p{N}\p{P}\p{Z}\p{M}\p{S}]/u.test(span.text) ? 'limited' : 'keyword' }];
+      // For an uncategorized subject, compare the actual wording. A request
+      // about a violin audition may use a note about violin practice. Neither
+      // a saved topic nor a shared word such as "simple" is such a connection.
+      let subjectOffset = -1;
+      if (questionWords && ['reflection', 'cardReflection'].includes(source.kind)) {
+        subjectOffset = findReadingSubjectOffset(span.text, questionWords);
+        const availabilityConstraint = neutralConstraint && /\b(?:can only|only available|only free|have to be available|need something fully remote|(?:evenings?|weekends?) only|(?:i am|i'm|we are) (?:only )?available)\b/iu.test(span.text);
+        if (subjectOffset < 0 && !availabilityConstraint) return [];
+      }
+      return [{ ...span, ...(subjectOffset >= 0 ? { subjectOffset } : {}),
+        kind: topical.length || subjectOffset >= 0 ? conflicting ? 'mixed' : 'topical' : 'neutral',
+        classificationSupport: /[^\p{Script=Latin}\p{N}\p{P}\p{Z}\p{M}\p{S}]/u.test(span.text) ? 'limited' : 'keyword' }];
     });
     const reason = !source.text ? 'sanitized_empty' : spans.length ? null : source.kind === 'savedFocus' ? 'unrelated_to_current_topic' : excludedContextRanges(source.text).length ? 'explicit_topic_exclusion' : 'unrelated_to_current_topic';
     return { source, spans, classifiedLength: source.text.length, eligibleLength: spans.reduce((sum, span) => sum + span.text.length, 0), reason };
@@ -72,7 +86,7 @@ function spanExcerpt(span, size, keywords) {
       // Align Latin words in older runtimes; leave nonspace scripts to the
       // grapheme-safe cutter rather than treating an entire sentence as a word.
       : [...span.text.matchAll(/[\p{Script=Latin}\p{N}\p{M}]+(?:['’‘ʼ＇-][\p{Script=Latin}\p{N}\p{M}]+)*/gu)].map(match => ({ start: match.index, end: match.index + match[0].length }));
-    plan = { anchor: contextPhraseMatches(span.text, keywords)[0]?.start ?? 0, words };
+    plan = { anchor: span.subjectOffset ?? contextPhraseMatches(span.text, keywords)[0]?.start ?? 0, words };
     excerptPlans.set(span, plan);
   }
   const { anchor, words } = plan;

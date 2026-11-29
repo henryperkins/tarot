@@ -360,6 +360,36 @@ describe('detectHallucinatedCards', () => {
       }
     });
 
+    it('keeps elemental and ordinary rank-like phrases out of coverage and undrawn-card claims', () => {
+      const cases = [
+        ['The Air of Swords is good at making distinctions.', 'Ace of Swords'],
+        ['The Fire of Wands', 'Five of Wands'],
+        ['**Water of Cups**', 'Page of Cups'],
+        ['### Earth of Pentacles', 'Eight of Pentacles'],
+        ['Pair of Cups', 'Page of Cups'],
+        ['**Pair of Cups**', 'Page of Cups'],
+        ['Sea of Cups', 'Six of Cups'],
+        ['Web of Wands', 'Ten of Wands'],
+        ['The Light of Swords', 'Eight of Swords'],
+        ['The Weight of Swords', 'Eight of Swords'],
+        ['All of Cups', 'Ace of Cups'],
+        ['One of Cups', 'Ace of Cups']
+      ];
+      for (const deck of ['rws-1909', 'thoth-a1', 'marseille-classic']) {
+        for (const [phrase, card] of cases) {
+          assert.deepStrictEqual(detectHallucinatedCards(phrase, [], deck), [], phrase);
+          assert.equal(analyzeCardCoverage(phrase, [{ card }], deck).coverage, 0, phrase);
+        }
+      }
+      assert.deepStrictEqual(detectHallucinatedCards('The Air of Swords contrasts with the Ace of Swords.', []), ['Ace of Swords']);
+    });
+
+    it('keeps distinct written ranks and shorthand from satisfying a different drawn card', () => {
+      for (const [phrase, card] of [['Nine of Cups', 'Five of Cups'], ['IV of Wands', 'V of Wands'], ['10 of Cups', 'Ace of Cups']]) {
+        assert.equal(analyzeCardCoverage(phrase, [{ card }]).coverage, 0, phrase);
+      }
+    });
+
     it('retains minor-card typo detection with valid ranks or explicit card context', () => {
       for (const text of ['page of cupps', 'Pgae of Cups', '**pgae of cups**', 'pgae of cups card']) {
         assert.deepStrictEqual(detectHallucinatedCards(text, []), ['Page of Cups'], text);

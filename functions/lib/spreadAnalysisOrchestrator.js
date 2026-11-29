@@ -61,11 +61,15 @@ const FORECAST_WORD_COUNTS = { a: 1, an: 1, one: 1, two: 2, three: 3, few: 3, 'a
 const FORECAST_START = [
   /(?:next|coming|upcoming)(?:\s+(?<relative>\d+|one|two|three|few|several))?/u.source,
   /(?:in|within)\s+(?<duration>\d+|an?|one|two|three|a few|several)/u.source,
-  /(?:can|could|should|will|might)\s+(?:i|we|you)\b(?!\s+have\b)[^.?!;,\n]*?\bthis/u.source
+  /(?<current>this)/u.source
 ].join('|');
 const FORECAST_INTERVAL = new RegExp(
   `\\b(?:${FORECAST_START})\\s+(?<unit>(?:${Object.keys(FORECAST_UNIT_DAYS).join('|')})s?)\\b(?!\\s+(?:ago|of|so far|to date)\\b)`, 'giu'
 );
+
+const MODAL_REQUEST = /(?:^|\b(?:how|what|which|when|where|why|who)\b.*?\s)(?:can|could|should|will|might)\b|\b(?:can|could|should|will|might)\s+(?:i|we|you)\b/u;
+const OUTLOOK_REQUEST = /\b(?:what|how)\s+(?:do|does)\b.*\b(?:suggest|indicate|predict|forecast|hold)\b/u;
+const PAST_EVENT = /\b(?:did|was|were|happened|(?:have|has|had)\s+(?:(?:\w+ly|already|just)\s+)*(?:\w+ed|been|done|gone|made|seen|taken|felt|known|meant|written|brought|said|thought))\b/u;
 
 /**
  * Detect if user question asks about a future timeframe.
@@ -83,7 +87,13 @@ export function detectForecastTimeframe(userQuestion) {
   // A current period counts when it is in a prospective question, such as
   // "What should I focus on this week?" A retrospective clause does not qualify.
   let horizon = 0;
-  for (const { groups } of userQuestion.toLowerCase().matchAll(FORECAST_INTERVAL)) {
+  const question = userQuestion.toLowerCase();
+  for (const { groups, index } of question.matchAll(FORECAST_INTERVAL)) {
+    if (groups.current) {
+      const clause = question.slice(0, index).split(/[.?!;,\n]/u).at(-1).trim();
+      const request = MODAL_REQUEST.exec(clause) || OUTLOOK_REQUEST.exec(clause);
+      if (!request || PAST_EVENT.test(clause.slice(request.index))) continue;
+    }
     const amount = groups.relative || groups.duration;
     const singular = groups.unit.replace(/s$/u, '');
     const impliedCount = singular === groups.unit ? 1 : 3;

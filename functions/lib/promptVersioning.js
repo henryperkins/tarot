@@ -14,13 +14,23 @@
  * - PATCH: Bug fixes, minor tweaks
  */
 
-export const READING_PROMPT_VERSION = '1.6.15';
+export const READING_PROMPT_VERSION = '1.7.0';
 
 /**
  * Version history for documentation and debugging.
  * Add entry when incrementing version.
  */
 export const VERSION_HISTORY = [
+  {
+    version: '1.7.0',
+    date: '2026-11-29',
+    notes: 'Carry the current question and the help the reader requested through each narrative provider.',
+    changes: [
+      'Use current reflections to clarify open questions and preserve the subject of specific questions.',
+      'Select sensitive references and food preferences only when the current reading supports them.',
+      'Recognize qualified sign questions and prospective astrology requests about the current week or month.'
+    ]
+  },
   {
     version: '1.6.15',
     date: '2026-11-24',

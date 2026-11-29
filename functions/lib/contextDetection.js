@@ -1,7 +1,8 @@
 import { prepareReadingContextSources } from './readingContextSources.js';
 import { buildReadingRetrievalQuery } from './readingRetrievalQuery.js';
-import { resolveReadingSensitiveContext } from './readingSensitiveContext.js';
 import { CONTEXT_KEYWORDS, GRAPH_RAG_CONTEXT_KEYWORDS, GRAPH_RAG_CONTEXT_PRIORITY, countMatches, positiveContextPhrases, contextPhraseMatches } from './readingContextVocabulary.js';
+import { describeReadingQuestion, questionTextForTopicScoring } from './readingQuestionContext.js';
+import { resolveReadingSensitiveContext } from './readingSensitiveContext.js';
 import { normalizeContext } from './narrative/helpers.js';
 import { sanitizeText } from './utils.js';
 import {
@@ -22,11 +23,6 @@ const GRAPH_RAG_SPREAD_DEFAULTS = {
 // focus labels, and section labels all fit within the embedding input boundary.
 // Smaller explicit caller budgets remain supported without shortening defaults.
 const MAX_CONTEXT_TEXT_LENGTH = 8000;
-const GENERIC_QUESTION_CUES = new Set([...CONTEXT_KEYWORDS.decision, 'energy', 'energetic']);
-const QUESTION_TOPIC_KEYWORDS = [...new Set([
-  ...Object.values(CONTEXT_KEYWORDS).flat(),
-  ...Object.values(GRAPH_RAG_CONTEXT_KEYWORDS).flat()
-])].filter(keyword => !GENERIC_QUESTION_CUES.has(keyword));
 
 function sanitizeQuestion(question) {
   return typeof question === 'string' ? question.trim().toLowerCase() : '';
@@ -116,6 +112,7 @@ function leadingContexts(scores) {
  * Legacy contextInputText is lower-fidelity compatibility data, considered only
  * when structured background fields are absent. Never accept this result on wire.
  * @returns {{version: 1, context: string, graphRAGContext: string, source: string,
+ * questionDisposition: string, requestedHelp: string|null,
  * clarifiedBy: string|null, selectedSourceIds: string[], retrievalQuery: string,
  * retrievalContentText: string, queryCoverage: Object[], excludedContexts: Object}}
  */
@@ -144,17 +141,21 @@ export function resolveContextSelection(input = {}, spreadKey, options = {}) {
   // Count distinct phrases across the complete sources, never repeated copies.
   function scores(entries, vocabulary, excluded) {
     return Object.fromEntries(Object.entries(vocabulary).map(([key, keywords]) => {
-      const phrases = new Set(entries.flatMap((entry) => positiveContextPhrases(entry.text, keywords)));
+      const phrases = new Set(entries.flatMap((entry) => positiveContextPhrases(entry.kind === 'question' ? questionTextForTopicScoring(entry.text) : entry.text, keywords)));
       return [key, excluded.includes(key) ? 0 : [...phrases].reduce((sum, phrase) => sum + (phrase.includes(' ') ? 3 : 2), 0)];
     }));
   }
   const question = group('question', sources.filter((entry) => entry.kind === 'question'));
+  const { questionDisposition, requestedHelp } = describeReadingQuestion(question.entries.map(entry => entry.text).join(' '));
+  // Decision wording describes the help requested. Concrete subjects compete
+  // using their own evidence. The Decision spread still supplies its default
+  // when the reader leaves the subject open.
+  question.reading.decision = 0;
   const notes = group('reflections', sources.filter((entry) => ['reflection', 'cardReflection'].includes(entry.kind)));
   const paths = group('decisionPaths', sources.filter((entry) => entry.kind === 'decisionPath'));
   const focus = group('focusAreas', sources.filter((entry) => entry.kind === 'savedFocus'));
   const hasEvidence = (entry) => [...Object.values(entry.reading), ...Object.values(entry.graph)].some((score) => score > 0);
-  const specificQuestion = question.entries.some((entry) => positiveContextPhrases(entry.text, QUESTION_TOPIC_KEYWORDS).length > 0);
-  const selected = (specificQuestion && hasEvidence(question) ? question : null)
+  const selected = (questionDisposition === 'specific' ? question : null)
     || [notes, paths, focus].find(hasEvidence);
   const normalizedSpread = typeof spreadKey === 'string' ? spreadKey.toLowerCase() : '';
   let clarifiedBy = null;
@@ -167,7 +168,11 @@ export function resolveContextSelection(input = {}, spreadKey, options = {}) {
         if (narrowed.length && narrowed.length < candidates.length) {
           candidates = narrowed;
           clarifiedBy = background.source;
-          background.entries.forEach(entry => contributors.add(entry));
+          const vocabulary = taxonomy === 'reading' ? CONTEXT_KEYWORDS : GRAPH_RAG_CONTEXT_KEYWORDS;
+          const decidingWords = narrowed.flatMap(key => vocabulary[key]);
+          for (const entry of background.entries) {
+            if (positiveContextPhrases(entry.text, decidingWords).length) contributors.add(entry);
+          }
         }
       }
     }
@@ -175,6 +180,8 @@ export function resolveContextSelection(input = {}, spreadKey, options = {}) {
   };
   const result = {
     version: 1,
+    questionDisposition,
+    requestedHelp,
     excludedContexts,
     context: selected
       ? normalizeContext(pick('reading', ['decision', 'wellbeing', 'love', 'career', 'self', 'spiritual']), options)
@@ -184,10 +191,10 @@ export function resolveContextSelection(input = {}, spreadKey, options = {}) {
     clarifiedBy,
     selectedSourceIds: []
   };
-  result.selectedSourceIds = [...new Set([...(selected?.entries || []), ...contributors])].filter((entry) => positiveContextPhrases(entry.text,
+  result.selectedSourceIds = [...new Set([...(selected?.entries || []), ...contributors])].filter((entry) => (selected === question && entry.kind === 'question') || positiveContextPhrases(entry.text,
     [...(CONTEXT_KEYWORDS[result.context] || []), ...(GRAPH_RAG_CONTEXT_KEYWORDS[result.graphRAGContext] || [])]).length > 0).map((entry) => entry.id);
-  // Legacy aggregate context can include saved focus labels as reflections.
-  // Sensitive eligibility uses only separately supplied reader text.
+  // Legacy aggregates can contain saved focus labels under a reflection ID.
+  // Only separately supplied reader fields can establish sensitive eligibility.
   const sensitiveContext = resolveReadingSensitiveContext({ sources: hasStructured ? sources : question.entries, contextSelection: result });
   const query = buildReadingRetrievalQuery(sources, result, options);
   return { ...result, sensitiveContext, retrievalQuery: query.text, retrievalContentText: query.contentText, queryCoverage: query.coverage };

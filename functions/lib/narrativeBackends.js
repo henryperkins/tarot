@@ -1419,6 +1419,8 @@ export async function composeReadingEnhanced(payload, env = null) {
 
   const composerOptions = {
     decisionPaths,
+    questionDisposition: contextSelection.questionDisposition,
+    requestedHelp: contextSelection.requestedHelp,
     personalization: composerPersonalization,
     proseMode: true,
     collectValidation: (section) => {
