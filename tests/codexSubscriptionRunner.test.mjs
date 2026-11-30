@@ -29,7 +29,7 @@ async function fixture(t, { status = 'Logged in using ChatGPT', version = '0.167
 const args=process.argv.slice(2);let prompt='';process.stdin.setEncoding('utf8');process.stdin.on('data',c=>prompt+=c);process.stdin.on('end',()=>{
 if(args.includes('--version')) { console.log(${JSON.stringify(`codex-cli ${version}`)}); }
 else if(args.includes('status')) { process.stderr.write(${JSON.stringify(status)}); }
-else if(args.includes('--bundled')) { console.log(JSON.stringify({models:[{slug:'gpt-6.1-sol',shell_type:'unified_exec',apply_patch_tool_type:'freeform',experimental_supported_tools:['clock'],base_instructions:'Host instructions'}]})); }
+else if(args.includes('--bundled')) { console.log(JSON.stringify({models:[{slug:'gpt-6.2-sol',shell_type:'unified_exec',apply_patch_tool_type:'freeform',experimental_supported_tools:['clock'],base_instructions:'Host instructions'}]})); }
 else if(args.includes('models')) { fs.writeFileSync(${JSON.stringify(discovery)}, JSON.stringify({args,env:process.env,cwd:process.cwd()})); console.log(JSON.stringify({models:${JSON.stringify(catalog)}})); }
 else {const setting=(key)=>JSON.parse(args.find(x=>x.startsWith(key+'=')).slice(key.length+1));
 const catalog=JSON.parse(fs.readFileSync(setting('model_catalog_json'),'utf8'));const system=fs.readFileSync(setting('model_instructions_file'),'utf8');
@@ -49,6 +49,8 @@ test('subscription runner exists and enforces isolated, tool-free ChatGPT execut
   assert.equal(result.provider, 'codex-subscription');
   assert.equal(result.modelSource, 'configured');
   const seen = JSON.parse(await readFile(f.record, 'utf8'));
+  assert.equal(result.model, 'gpt-6.2-sol');
+  assert.equal(seen.args[seen.args.indexOf('--model') + 1], 'gpt-6.2-sol');
   assert.equal(seen.system, input.systemPrompt);
   assert.equal(seen.prompt, input.messages[0].content);
   for (const key of ['OPENAI_API_KEY', 'CODEX_API_KEY', 'NODE_OPTIONS', 'CODEX_HOME', 'CODEX_BASE_URL']) assert.equal(seen.env[key], undefined);
@@ -118,7 +120,7 @@ test('an explicitly selected Readings model uses the visible subscription catalo
 test('withdrawn and hidden subscription models cannot start a reading or fall back to a bundled one', async t => {
   const { runCodexSubscription } = await import('../services/codex-subscription/runner.mjs');
   const f = await fixture(t);
-  for (const model of ['hidden-test', 'gpt-6.1-sol']) {
+  for (const model of ['hidden-test', 'gpt-6.2-sol']) {
     await assert.rejects(runCodexSubscription({ ...input, model }, { hostEnv: f.hostEnv }), /unavailable/);
   }
   await assert.rejects(access(f.record));

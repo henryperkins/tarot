@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { CODEX_SUBSCRIPTION_DEFAULT_MODEL } from '../../shared/inference/codexSubscription.js';
 import { DEFAULT_CUE_CANDIDATES } from '../evaluation/lib/visualCueEvaluationHarness.mjs';
 
 const PROTECTED_PORTS = new Set([8787, 5175, 8789, 9235]);
@@ -85,7 +86,7 @@ export async function preflightRealProProbes({ env = process.env, uid = process.
   const settings = config.value;
   if (settings) {
     if (settings.scope !== 'real-pro-probe') reasons.push('config-scope');
-    if (settings.narrativeProvider !== 'codex-subscription' || settings.narrativeModel !== 'gpt-6.1-sol' || settings.narrativeEffort !== 'high') {
+    if (settings.narrativeProvider !== 'codex-subscription' || settings.narrativeModel !== CODEX_SUBSCRIPTION_DEFAULT_MODEL || settings.narrativeEffort !== 'high') {
       reasons.push('narrative-configuration');
     }
     if (!validIsolation(settings.isolation)) reasons.push('isolation');

@@ -15,7 +15,7 @@ async function fixture(t, { mismatch = false, fail = false } = {}) {
 const args=process.argv.slice(2);const send=x=>console.log(JSON.stringify(x));
 if(args.includes('--version'))console.log('codex-cli 0.167.2');
 else if(args.includes('status'))console.error('Logged in using ChatGPT');
-else if(args.includes('--bundled'))send({models:[{slug:'gpt-6.1-sol'}]});
+else if(args.includes('--bundled'))send({models:[{slug:'gpt-6.2-sol'}]});
 else if(args.includes('models'))send({models:[{slug:'personal-test',visibility:'list'}]});
 else if(args.includes('app-server')) {
 if(!args.includes('openai_base_url="https://chatgpt.com/backend-api/codex"'))process.exit(5);

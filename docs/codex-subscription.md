@@ -147,7 +147,7 @@ the pinned model as `modelSource: configured`, rather than claiming it was repor
 by the response. Output has a byte limit and each gateway request has a deadline;
 this CLI path does not promise a token-count cap.
 
-The default is `gpt-6.1-sol` with `xhigh` reasoning. Set
+The default is `gpt-6.2-sol` with `xhigh` reasoning. Set
 `CODEX_SUBSCRIPTION_MODEL` and `CODEX_SUBSCRIPTION_EFFORT` on the service host to
 change them.
 

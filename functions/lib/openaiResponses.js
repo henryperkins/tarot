@@ -3,7 +3,7 @@ import { createDeadline } from './requestDeadline.js';
 import { observeInferenceAttempt } from './inferenceAttempts.js';
 import { safeProviderIdentifier, sanitizeProviderErrorMessage } from './providerErrorDetails.js';
 
-export const OPENAI_DEFAULT_MODEL = 'gpt-5.6-sol';
+export const OPENAI_DEFAULT_MODEL = 'gpt-6.2-sol';
 
 const OPENAI_DEFAULT_TIMEOUT_MS = 120000;
 const OPENAI_MAX_TIMEOUT_MS = 600000;
@@ -152,7 +152,7 @@ export function getReasoningEffort(env = null, modelName = '') {
   }
 
   const normalizedModel = typeof modelName === 'string' ? modelName.toLowerCase() : '';
-  if (normalizedModel.includes('gpt-5')) {
+  if (normalizedModel === OPENAI_DEFAULT_MODEL || normalizedModel.includes('gpt-5')) {
     return 'high';
   }
 

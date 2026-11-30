@@ -101,13 +101,13 @@ test('the narrative CLI grades OpenAI readings through the production Responses 
   assert.equal(result.requests.length, 1);
   const [request] = result.requests;
   assert.equal(request.authorization, 'Bearer eval-test-key');
-  assert.equal(request.body.model, 'gpt-6.1-sol');
+  assert.equal(request.body.model, 'gpt-6.2-sol');
   assert.equal(request.body.reasoning?.effort, 'high');
   const payload = JSON.parse(await readFile(result.output, 'utf8'));
   assert.equal(payload.model, 'openai-native');
   assert.equal(payload.config.backend, 'openai-native');
   assert.equal(payload.config.provider, 'openai-native');
-  assert.equal(payload.config.model, 'gpt-6.1-sol');
+  assert.equal(payload.config.model, 'gpt-6.2-sol');
   assert.equal(payload.config.reasoningEffort, 'high');
   assert.equal(payload.config.parityWith, 'openai-native');
   assert.equal(payload.config.servingPath, 'direct-backend');
@@ -234,7 +234,7 @@ async function narrativePayload() {
 }
 
 test('Codex qualification sends the production OpenAI prompts and output settings and records subscription provenance', async () => {
-  const env = { OPENAI_MODEL: 'gpt-6.1-sol', OPENAI_REASONING_EFFORT: 'high', OPENAI_VERBOSITY: 'low' };
+  const env = { OPENAI_MODEL: 'gpt-6.2-sol', OPENAI_REASONING_EFFORT: 'high', OPENAI_VERBOSITY: 'low' };
   const payload = await narrativePayload();
   const expected = buildOpenAIResponsesPrompts(env, payload, 'expected');
   const completion = { provider: 'codex-subscription', model: env.OPENAI_MODEL, modelSource: 'configured', text: 'The Star invites renewal.', usage: {} };

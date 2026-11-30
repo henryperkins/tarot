@@ -19,7 +19,7 @@ const CLAUDE = 'claude-api';
 const MODAL = 'modal-qwen';
 const WORKERS = 'workers-ai';
 const effortModels = {
-  [OPENAI]: new Set([OPENAI_DEFAULT_MODEL, 'gpt-6.1-sol']),
+  [OPENAI]: new Set([OPENAI_DEFAULT_MODEL, 'gpt-6.1-sol', 'gpt-5.6-sol']),
   [CLAUDE]: new Set([ANTHROPIC_DEFAULT_MODEL]),
   [MODAL]: new Set([MODAL_DEFAULT_MODEL]),
   [WORKERS]: new Set([glm, flash])
@@ -112,7 +112,7 @@ function modelsFor(id, step) {
   const ids = [step.modelId];
   let efforts = ['low', 'medium', 'high', 'xhigh'];
   if (id === OPENAI) {
-    ids.push(OPENAI_DEFAULT_MODEL, 'gpt-6.1-sol');
+    ids.push(...effortModels[OPENAI]);
   } else if (id === CLAUDE) {
     efforts.push('max');
   } else if (id === WORKERS) {

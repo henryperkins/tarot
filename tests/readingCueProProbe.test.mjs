@@ -25,7 +25,7 @@ async function privateFiles(t, { config = {}, eligibility = {} } = {}) {
   await writeFile(path.join(dir, 'round.json'), '{}', { mode: 0o600 });
   const configPath = path.join(dir, 'probe.json');
   await writeFile(configPath, JSON.stringify({ scope: 'real-pro-probe', narrativeProvider: 'codex-subscription',
-    narrativeModel: 'gpt-6.1-sol', narrativeEffort: 'high', visualBudgetGateway: 'http://127.0.0.1:41000/', visualCandidateId: CANDIDATE,
+    narrativeModel: 'gpt-6.2-sol', narrativeEffort: 'high', visualBudgetGateway: 'http://127.0.0.1:41000/', visualCandidateId: CANDIDATE,
     plannedVisualCalls: 4, roundId: 'round', roundBudgetPath: path.join(dir, 'round.json'), roundMaxCalls: 20, roundMaxEstimatedUsd: 3,
     eligibilityRecordPath: eligibilityPath,
     isolation: { ports: { worker: 41001, frontend: 41002, gateway: 41003, inspector: 41004 }, privateDirectory: path.join(dir, 'runtime') },

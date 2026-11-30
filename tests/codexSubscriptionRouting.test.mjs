@@ -186,7 +186,7 @@ test('owner Readings use the saved Codex model while follow-ups, summaries and p
   const configured = { ...await setup(), TEXT_PROVIDER: 'legacy',
     AI_CONFIG_ENVIRONMENT: 'production', AI_CONFIG_ENABLED: 'true',
     CODEX_SUBSCRIPTION_OWNER_ROUTING_ENABLED: 'true', EVAL_ENABLED: 'false', EVAL_GATE_ENABLED: 'false' };
-  const model = 'gpt-6.2-sol';
+  const model = 'gpt-6.1-sol';
   await seedPersonalReadingModel(configured, model);
   const requests = [];
   const apiCalls = [];
@@ -200,7 +200,7 @@ test('owner Readings use the saved Codex model while follow-ups, summaries and p
       return completedResponse(options, input.model ? { ...result, model: input.model } : result);
     }
     assert.equal(url, 'https://openai.test/v1/responses');
-    assert.notEqual(JSON.parse(options.body).model, model);
+    assert.equal(JSON.parse(options.body).model, 'gpt-6.2-sol');
     apiCalls.push(url);
     return Response.json({ model: 'api-test', output: [{ type: 'message', role: 'assistant',
       content: [{ type: 'output_text', text: liveReading }] }], usage: { input_tokens: 20, output_tokens: 40 } });

@@ -103,7 +103,7 @@
     // ---------------------------------------------------------------------
     // OpenAI native Responses API (requires OPENAI_API_KEY)
     // OPENAI_BASE_URL defaults to https://api.openai.com if empty.
-    // OPENAI_MODEL is the model id sent in the request body (e.g. "gpt-6.1-sol").
+    // OPENAI_MODEL is the model id sent in the request body.
     // OPENAI_REASONING_EFFORT overrides the model's default reasoning depth.
     // OPENAI_VERBOSITY optionally overrides text verbosity on the native path.
     // OPENAI_TIMEOUT_MS optionally overrides the 120s deadline of each OpenAI request,
@@ -113,7 +113,7 @@
     // on the live Worker together.
     // ---------------------------------------------------------------------
     "OPENAI_BASE_URL": "https://api.openai.com",
-    "OPENAI_MODEL": "gpt-6.1-sol",
+    "OPENAI_MODEL": "gpt-6.2-sol",
     "OPENAI_REASONING_EFFORT": "high",
     "ALLOW_STREAMING_WITH_EVAL_GATE": "true",
     "STREAMING_QUALITY_GATE_ENABLED": "false",

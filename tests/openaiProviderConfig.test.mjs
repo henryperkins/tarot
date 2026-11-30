@@ -163,13 +163,13 @@ describe('native OpenAI provider configuration', () => {
     assert.match(output, /All required environment variables for AI-generated readings are present \(Modal\)/);
   });
 
-  it('uses gpt-5.6-sol as the default native OpenAI Responses model', () => {
+  it('uses gpt-6.2-sol as the default native OpenAI Responses model', () => {
     const config = ensureOpenAIConfig({
       OPENAI_API_KEY: 'openai-test-key'
     });
 
     assert.equal(config.provider, 'openai-native');
-    assert.equal(config.model, 'gpt-5.6-sol');
+    assert.equal(config.model, 'gpt-6.2-sol');
     assert.equal(config.url, 'https://api.openai.com/v1/responses');
     assert.deepEqual(config.authHeaders, { Authorization: 'Bearer openai-test-key' });
   });

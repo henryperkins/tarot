@@ -82,7 +82,7 @@ describe('ensureOpenAIConfig', () => {
     assert.deepEqual(config, {
       endpoint: 'https://api.openai.com',
       apiKey: 'test-key',
-      model: 'gpt-5.6-sol',
+      model: 'gpt-6.2-sol',
       url: 'https://api.openai.com/v1/responses',
       authHeaders: { Authorization: 'Bearer test-key' },
       provider: 'openai-native'
@@ -127,7 +127,7 @@ describe('ensureOpenAIConfig', () => {
       AZURE_OPENAI_GPT5_MODEL: 'retired-model',
       AZURE_OPENAI_RESPONSES_API_VERSION: 'retired-version'
     });
-    assert.equal(config.model, 'gpt-5.6-sol');
+    assert.equal(config.model, 'gpt-6.2-sol');
     assert.equal(config.url, 'https://api.openai.com/v1/responses');
     assert.deepEqual(config.authHeaders, { Authorization: 'Bearer native-key' });
   });
@@ -160,8 +160,8 @@ describe('getReasoningEffort', () => {
     assert.strictEqual(getReasoningEffort(null, 'custom-model'), 'medium');
   });
 
-  test('returns high for gpt-5.6-sol (the native default model)', () => {
-    assert.strictEqual(getReasoningEffort(null, 'gpt-5.6-sol'), 'high');
+  test('returns high for the native default model', () => {
+    assert.strictEqual(getReasoningEffort(null, 'gpt-6.2-sol'), 'high');
   });
 
   test('respects env override', () => {
@@ -326,23 +326,26 @@ describe('callOpenAIResponses request body construction', () => {
     assert.strictEqual(capturedRequest.body.model, 'gpt-5.4');
   });
 
-  test('includes reasoning block when reasoningEffort is set', async () => {
+  test('sends the default reading model, reasoning effort and verbosity to the native endpoint', async () => {
     const { callOpenAIResponses } = await import('../functions/lib/openaiResponses.js');
 
     const env = {
       OPENAI_BASE_URL: 'https://example.test',
-      OPENAI_API_KEY: 'test-key',
-      OPENAI_MODEL: 'gpt-5'
+      OPENAI_API_KEY: 'test-key'
     };
 
+    const { model } = ensureOpenAIConfig(env);
     await callOpenAIResponses(env, {
       instructions: 'System prompt',
       input: 'User input',
-      reasoningEffort: 'high'
+      reasoningEffort: getReasoningEffort(env, model),
+      verbosity: getTextVerbosity(env, model)
     });
 
     assert.ok(capturedRequest, 'Fetch should have been called');
+    assert.equal(capturedRequest.body.model, 'gpt-6.2-sol');
     assert.deepStrictEqual(capturedRequest.body.reasoning, { effort: 'high' });
+    assert.equal(capturedRequest.body.text.verbosity, 'medium');
   });
 
   test('omits max_output_tokens when maxTokens is null', async () => {

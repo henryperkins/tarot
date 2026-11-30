@@ -59,7 +59,7 @@ Guest readings cannot spend the owner's subscription.
 
 The runner checks the selected subscription login, then starts its private service
 in process on loopback port 8789. Claude remains the default: Opus 5.5 at `xhigh`.
-Codex uses `gpt-6.1-sol` at `high`; host settings `CODEX_SUBSCRIPTION_MODEL` and
+Codex uses `gpt-6.2-sol` at `high`; host settings `CODEX_SUBSCRIPTION_MODEL` and
 `CODEX_SUBSCRIPTION_EFFORT` can select another supported model and effort.
 See [Codex subscription setup](codex-subscription.md) for authentication and
 standalone gateway details. The independent visual candidate is explicitly

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CATALOG_VERSION, getFeature } from '../functions/lib/aiConfigCatalog.js';
+import { resolveFeatureRevision } from '../functions/lib/aiConfigStore.js';
 import { getAvailableNarrativeBackends } from '../functions/lib/narrativeBackends.js';
 import { withReadingPolicy } from '../functions/lib/readingConfigPolicy.js';
 import { startReadingJob } from '../functions/lib/readingJobs.js';
@@ -13,6 +14,16 @@ const payload = {
   cardsInfo: [{ card: 'The Fool', position: 'Theme', orientation: 'Upright', meaning: 'Beginnings' }],
   userQuestion: 'What could I learn today?'
 };
+
+test('Readings defaults to 6.2 Sol and preserves saved native model and effort choices', () => {
+  const feature = getFeature({}, 'readings');
+  assert.deepEqual(feature.policy.primary, { providerId: 'openai-native', modelId: 'gpt-6.2-sol', reasoningEffort: 'high' });
+  for (const modelId of ['gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-5.6-sol']) {
+    const policy = { ...feature.policy, primary: { providerId: 'openai-native', modelId, reasoningEffort: 'low' } };
+    const saved = resolveFeatureRevision(feature, { revision: 1, catalog_version: CATALOG_VERSION, policy_json: JSON.stringify(policy) });
+    assert.deepEqual(saved.policy, policy);
+  }
+});
 
 test('job admissions and restarts retain independent credential-free reading and gate policies', async () => {
   const env = { AI_CONFIG_ENABLED: 'true', AI_CONFIG_ENVIRONMENT: 'preview', OPENAI_API_KEY: 'private-fixture-key', OPENAI_MODEL: 'gpt-6.1-sol' };

@@ -121,7 +121,7 @@ test('buffered short tasks record returned model and rejected usage separately f
   const rows = DB.rows('SELECT * FROM inference_attempts ORDER BY rowid');
   assert.equal(rows.length, 2);
   assert.equal(rows[0].model, 'returned-model');
-  assert.equal(rows[0].requested_model, 'gpt-5.6-sol');
+  assert.equal(rows[0].requested_model, 'gpt-6.2-sol');
   assert.equal(rows[1].state, 'failed');
   assert.equal(rows[1].usage_status, 'known');
   assert.equal(rows[1].reason, 'incomplete');
