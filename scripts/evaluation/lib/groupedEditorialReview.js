@@ -40,6 +40,16 @@ function matchesAuthoredReference(row, patternId, matchedCardKeys) {
     && projected.title === row.title && projected.theme === row.theme;
 }
 
+function checkCompleteReference(row, patternId, keys, add) {
+  if (!matchesAuthoredReference(row, patternId, keys)) add(row, 'authored_reference_mismatch', row.patternId);
+  const text = row.suppliedText;
+  if (!/\b(?:can|may|might|could|invites?|offers?)\b/i.test(text.split(/[.!?]/u)[0])) add(row, 'missing_conditional_theme', row.patternId);
+  if (!/drawn positions? and orientations?\b/i.test(text)) add(row, 'missing_orientation_boundary', row.patternId);
+  if (row.kind === 'referenceCourt') {
+    if (!/do not infer actual people, family history, or events/i.test(text)) add(row, 'missing_court_boundary', row.patternId);
+  } else if (!/without assuming chronological order/i.test(text)) add(row, 'missing_order_boundary', row.patternId);
+}
+
 export function checkEditorialMechanics(rows) {
   const issues = [];
   const seen = new Set();
@@ -81,7 +91,7 @@ export function checkEditorialMechanics(rows) {
       const complete = ranks.length === stage.cards.length;
       if (complete && row.kind === 'referenceMinor') {
         const keys = stage.cards.map(member => member.name.toLowerCase());
-        if (!matchesAuthoredReference(row, `${suit}:${stageName}`, keys)) add(row, 'authored_reference_mismatch', row.patternId);
+        checkCompleteReference(row, `${suit}:${stageName}`, keys, add);
         continue;
       }
       const direct = row.kind === 'directMinor';
@@ -128,7 +138,7 @@ export function checkEditorialMechanics(rows) {
       if (ranks.length === 2 || ranks.length === 4) {
         const kind = ranks.length === 2 ? 'alliance' : 'council';
         const keys = ranks.map(rank => `${rank.toLowerCase()} of ${suit.toLowerCase()}`);
-        if (!matchesAuthoredReference(row, `${suit}:${kind}`, keys)) add(row, 'authored_reference_mismatch', row.patternId);
+        checkCompleteReference(row, `${suit}:${kind}`, keys, add);
         continue;
       }
       for (const [rank, role] of Object.entries(COURT_MEMBER_ROLES[suit])) {

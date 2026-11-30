@@ -1277,7 +1277,7 @@ describe('Prompt budget telemetry', () => {
     assert.ok(!userPrompt.includes('## TABLEU TAROT REFERENCES'), 'Full GraphRAG passage block should be removed under hard cap');
     assert.ok(userPrompt.includes('## TABLEU TAROT PATTERN SUMMARY'), 'GraphRAG summary should remain under hard cap');
     assert.equal(promptMeta.graphRAG?.injectionMode, 'summary');
-    assert.equal(promptMeta.graphRAG?.includedInPrompt, false);
+    assert.equal(promptMeta.graphRAG?.includedInPrompt, true);
     assert.equal(promptMeta.sourceUsage?.graphRAG?.mode, 'summary');
     assert.equal(promptMeta.sourceUsage?.graphRAG?.used, true);
     assert.equal(promptMeta.sourceUsage?.spreadCards?.used, true);

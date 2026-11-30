@@ -137,6 +137,52 @@ describe('context inference routing', () => {
 });
 
 describe('current intent precedence', () => {
+  it('lets natural open questions use the reflection, saved focus or relationship spread', () => {
+    const reflectionsText = 'I just lost my job and I am scared about money.';
+    for (const userQuestion of [
+      'What should I do next?', 'What am I not seeing?', 'Where do I go from here?',
+      'What am I missing?', 'What feels like the next step?', 'What should I be paying attention to?',
+      'What else should I know?', 'What are the cards trying to tell me?', 'What is on the horizon for me?',
+      'What opportunities am I overlooking?', 'Where should I put my energy?', 'What is the bigger picture?'
+    ]) {
+      const selected = contextDetection.resolveContextSelection({ userQuestion, reflectionsText, focusAreas: ['Romance'] }, 'single');
+      assert.equal(selected.questionDisposition, 'open', userQuestion);
+      assert.equal(selected.source, 'reflections', userQuestion);
+      assert.equal(selected.context, 'career', userQuestion);
+      assert.ok(selected.retrievalQuery.includes(reflectionsText), userQuestion);
+      const saved = contextDetection.resolveContextSelection({ userQuestion, focusAreas: ['Romance'] }, 'single');
+      assert.equal(saved.source, 'focusAreas', userQuestion);
+      assert.equal(saved.context, 'love', userQuestion);
+    }
+    for (const userQuestion of [
+      'Where do things stand between us?', 'Where are we going?', 'Should I stay or go?', 'Are we on the same page?',
+      'What do we need to talk about?', 'Are we moving in the same direction?', 'What is the dynamic between us?'
+    ]) {
+      const selected = contextDetection.resolveContextSelection({ userQuestion }, 'relationship');
+      assert.equal(selected.context, 'love', userQuestion);
+      assert.equal(selected.graphRAGContext, 'relationship', userQuestion);
+    }
+  });
+
+  it('uses the decision lens for an explicit choice with no other subject', () => {
+    for (const userQuestion of ['How do I choose between two options?', 'Should I stay or go?', 'Should I visit Paris or Rome?', 'What is the next step in this decision?']) {
+      const selected = contextDetection.resolveContextSelection({ userQuestion }, 'single');
+      assert.equal(selected.source, 'question', userQuestion);
+      assert.equal(selected.context, 'decision', userQuestion);
+    }
+    assert.equal(contextDetection.resolveContextSelection({ userQuestion: 'What should I do next?' }, 'single').context, 'general');
+    assert.equal(contextDetection.resolveContextSelection({ userQuestion: 'Which single priority deserves my energy around the decision that is on my mind?' }, 'single').context, 'decision');
+    assert.equal(contextDetection.resolveContextSelection({ userQuestion: 'Where should I focus my energy in my spiritual practice?' }, 'single').context, 'spiritual');
+  });
+
+  it('honors a rejected topic even when the spread would otherwise supply it', () => {
+    const selected = contextDetection.resolveContextSelection({
+      userQuestion: 'I am not asking about love. What should I do next?'
+    }, 'relationship');
+    assert.equal(selected.context, 'general');
+    assert.equal(selected.graphRAGContext, 'general');
+    assert.equal(selected.source, 'none');
+  });
   it('uses current career evidence with the default Journey question and other open starters', () => {
     for (const userQuestion of ['What do I most need to understand right now?', 'What pattern is emerging for me this week?', 'Which path fits?', 'Any advice for the next few days?']) {
       const selected = contextDetection.resolveContextSelection({

@@ -14,12 +14,17 @@ const hasNegativeQualifier = span => {
   return value;
 };
 const normalized = text => text.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+// A current reader note can describe a requirement without repeating the
+// question's subject. These cues can enrich retrieval but cannot verify a
+// stored personal fact for memory selection.
+const TIME_LIMIT = /\b(?:(?:i|we) (?:only have|have (?:just|only)) [\w -]{1,24}\b(?:minutes?|hours?|days?|weeks?)|(?:the|my|our) deadline (?:is|falls)|(?:it['’]s|it is|it has to be) (?:due|scheduled|booked))\b/iu;
+const REQUEST_REQUIREMENT = /^(?:(?:they|the panel|the organizers) (?:asked (?:for|me to|us to)|require\b)|(?:i was|we were) (?:asked|required) to)\b/iu;
 
 /** Sentence/clause boundaries retain original UTF-16 offsets and qualifiers. */
 export function extractReadingContextSpans(text = '') {
   return [...text.matchAll(/(?:[^.!?。！？;；\n]|\.(?=\d))+(?:(?:\.(?!\d)|[!?。！？;；])+|$)/gu)].flatMap(match => {
     // Only explicit contrast boundaries are safe without rewriting the subject.
-    const parts = [...match[0].matchAll(/.+?(?=\s+but\s+|$)|\s+but\s+.+/giu)];
+    const parts = [...match[0].matchAll(/.+?(?=\s+(?:but|pero|sino|en cambio)\s+|$)/giu)];
     return (parts.length ? parts : [{ 0: match[0], index: 0 }]).flatMap(part => {
       const leading = part[0].length - part[0].trimStart().length;
       const value = part[0].trim();
@@ -33,7 +38,7 @@ export function extractReadingContextSpans(text = '') {
  * query excerpting; mandatory full query fields do not override this filtering.
  * No source text or span offsets belong in ordinary telemetry.
  */
-export function projectReadingContextSpans(sources = [], selection = {}) {
+export function projectReadingContextSpans(sources = [], selection = {}, { forRetrieval = false } = {}) {
   const selectedKeywords = [...(CONTEXT_KEYWORDS[selection.context] || []), ...(GRAPH_RAG_CONTEXT_KEYWORDS[selection.graphRAGContext] || [])];
   const excludedKeywords = [
     ...(selection.excludedContexts?.reading || []).flatMap(key => CONTEXT_KEYWORDS[key] || []),
@@ -41,7 +46,8 @@ export function projectReadingContextSpans(sources = [], selection = {}) {
   ];
   const selectedPhrases = new Set(selectedKeywords.flatMap(keyword => contextPhraseMatches(keyword, [keyword]).map(match => match.phrase)));
   const hasTopic = Boolean(selection.context && selection.context !== 'general' || selection.graphRAGContext && selection.graphRAGContext !== 'general');
-  const questionWords = selection.source === 'question' && !hasTopic
+  const subjectNeedsMatching = !hasTopic || (selection.context === 'decision' && selection.graphRAGContext === 'general');
+  const questionWords = selection.source === 'question' && subjectNeedsMatching
     ? readingSubjectWords(sources.find(source => source.kind === 'question')?.text || '') : null;
   return sources.map(source => {
     const spans = extractReadingContextSpans(source.text).flatMap(span => {
@@ -61,7 +67,8 @@ export function projectReadingContextSpans(sources = [], selection = {}) {
       if (questionWords && ['reflection', 'cardReflection'].includes(source.kind)) {
         subjectOffset = findReadingSubjectOffset(span.text, questionWords);
         const availabilityConstraint = neutralConstraint && /\b(?:can only|only available|only free|have to be available|need something fully remote|(?:evenings?|weekends?) only|(?:i am|i'm|we are) (?:only )?available)\b/iu.test(span.text);
-        if (subjectOffset < 0 && !availabilityConstraint) return [];
+        const currentRequirement = forRetrieval && !conflicting && (TIME_LIMIT.test(span.text) || REQUEST_REQUIREMENT.test(span.text));
+        if (subjectOffset < 0 && !availabilityConstraint && !currentRequirement) return [];
       }
       return [{ ...span, ...(subjectOffset >= 0 ? { subjectOffset } : {}),
         kind: topical.length || subjectOffset >= 0 ? conflicting ? 'mixed' : 'topical' : 'neutral',
@@ -110,7 +117,7 @@ export function buildReadingRetrievalQuery(sources = [], selection = {}, { maxLe
   const budget = Number.isFinite(maxLength) && maxLength >= 0 ? Math.min(8000, Math.floor(maxLength)) : 8000;
   const keywords = [...(CONTEXT_KEYWORDS[selection.context] || []), ...(GRAPH_RAG_CONTEXT_KEYWORDS[selection.graphRAGContext] || [])];
   const seen = new Set();
-  const projections = projectReadingContextSpans(sources, selection);
+  const projections = projectReadingContextSpans(sources, selection, { forRetrieval: true });
   const entries = projections.map((projection, index) => {
     const { source } = projection;
     const mandatory = source.kind === 'question' || source.kind === 'decisionPath';

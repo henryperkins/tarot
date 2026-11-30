@@ -1,31 +1,14 @@
 import { excludedContextRanges } from './readingContextVocabulary.js';
 import { normalizeUnicodeForPatternMatch } from './utils.js';
 
-// Only complete requests for general guidance defer to another source. An
-// unfamiliar noun, proper name, or language is sufficient reason to keep the
-// question in charge. Trailing content must never be swallowed by a prefix.
-const OPEN_FORMS = [
-  /^(?:any|some|general|a little|what)?\s*(?:guidance|insight|advice|direction|clarity|message)(?: for me)?$/,
-  /^what (?:should|can|could) i (?:focus on|consider|reflect on|do(?: about (?:this|that|it))?|know|pay attention to|keep in mind)(?: to feel grounded)?$/,
-  /^what do i (?:most )?need to (?:know|hear|understand)(?: about (?:my current situation|this decision))?$/,
-  /^what pattern is emerging for me$/,
-  /^what (?:do the cards (?:want me to know|have to say)|is going on|lies ahead|comes next|needs my attention|would help me|needs a one card check in|lesson am i meant to learn from this challenge)$/,
-  /^what energy (?:should i bring|should i focus on|do i need)$/,
-  /^what(?: is|'s) (?:blocking my progress|my next step|next)$/,
-  /^what (?:lesson is this situation offering me|is one step i can take(?: to move forward)?)$/,
-  /^how (?:can|could|should) i (?:move forward|deal with (?:this|that|it)|navigate (?:this|this situation))$/,
-  /^(?:what|which) (?:path|option|direction) should i (?:choose|take)$/,
-  /^(?:what|which) (?:path|option|direction) fits(?: best)?$/,
-  /^(?:what|which) (?:path|option|direction) (?:deserves|needs|warrants) (?:my |more |closer )?(?:attention|consideration)$/,
-  /^(?:a |an )?(?:general|open|daily) reading$/
-];
-
-// These describe asking for help. They cannot, on their own, connect a
-// background note to a subject outside the editorial topic vocabulary.
+// These words frame a request for guidance. The same distinction keeps open
+// questions open and prevents a shared opener from authorizing a private note.
 const FRAMING_WORDS = new Set((
   'a about after all am an and any are as at be because been before being between both but by can could did do does doing during each for from had has have having he her hers herself him himself his how i if in into is it its itself may me might mine most must my myself of on or other our ours ourselves she should so some than that the their theirs them themselves then there these they this those to us was we were what when where whether which while who whom whose why will with without would you your yours yourself yourselves ' +
   'advice approach ask asking best better consider current day days feel find focus get give guidance help keep know look make need next now one option options perspective plan practical preparation prepare preparing question reading reflect reflection related right simple small something step steps situation support take today tomorrow want week ' +
+  'ahead anything attention aware back blocking bring card cards challenge check choice choices choose clarity closer comes coming consideration daily deal decision deserves direction emerging energy energetic fit fits forward future general go going grounded happen happening happens hear here hold holding insight learn lesson let lies little matter matters meant message mind missing month more navigate needs notice offering open over overlooking path pattern pay please progress really say see seeing season stand stay thing things time together trying two understand warrants way ' +
   'no nor not never neither either cannot also just ' +
+  'choosing compare comparison decide deciding differently else expect feels headed heading important like opportunities opportunity proceed put start unstuck weigh ' +
   'al ante como cómo con de del desde donde el ella ellas ellos en entre es esta este esto ha hay la las lo los me mi mis nos nosotros nuestra nuestro para pero podemos por puedo que qué se si sin sobre son su sus te tengo tu tus un una unas unos usted ustedes yo ' +
   '私 私たち あなた です ます する いる ある どう どの よう いい ください たい ため こと 準備'
 ).split(' '));
@@ -43,7 +26,7 @@ function* subjectTokens(text) {
     if (token.isWordLike === false) continue;
     const word = normalizeUnicodeForPatternMatch(token.segment ?? token[0]).toLowerCase()
       .replace(/[’‘ʼ＇]/gu, "'").replace(/'(?:s|re|ve|m|ll|d)$/u, '');
-    if (word.length < 2 || !/\p{L}/u.test(word) || word.endsWith("n't") || FRAMING_WORDS.has(word)) continue;
+    if (!/[\p{L}\p{N}]/u.test(word) || /^\p{Script=Hiragana}$/u.test(word) || word.endsWith("n't") || FRAMING_WORDS.has(word)) continue;
     yield { word, index: token.index };
   }
 }
@@ -68,7 +51,7 @@ function affirmativeText(text) {
 
 export function readingSubjectWords(text) {
   const words = new Set();
-  for (const { word } of subjectTokens(affirmativeText(text))) {
+  for (const { word } of subjectTokens(questionSubjectText(affirmativeText(text)))) {
     words.add(word);
     words.add(regularPlural(word));
   }
@@ -82,10 +65,23 @@ export function findReadingSubjectOffset(text, questionWords) {
   return -1;
 }
 
-// "What energy should I bring to my audition?" uses an ordinary question
-// opener. An explicit spiritual subject elsewhere in the question still counts.
+// A move, a picture or a talk can be the subject of the reading. Treat them
+// as framing only in expressions such as "move forward" or "bigger picture".
+const FRAMING_PHRASES = new RegExp('\\b(?:' + [
+  /mov(?:e|ing) (?:forward|in the same direction)|next (?:best )?move/.source,
+  /make (?:it|this|things) work|work on (?:this|things)|on the same page|dynamics? between us/.source,
+  /(?:the )?next few (?:days|weeks)|on the horizon|bigger picture/.source,
+  /paying attention|tell (?:me|us)|talk about/.source
+].join('|') + ')\\b', 'giu');
+
+function questionSubjectText(text) {
+  return text.replace(FRAMING_PHRASES, ' ');
+}
+
+// Energy is everyday coach wording across topics. A spiritual subject such
+// as "chakra" or "spiritual practice" still supplies its own evidence.
 export function questionTextForTopicScoring(text) {
-  return text.replace(/\bwhat (?:kind of )?energy (?=(?:should|could|can|do|might) i\b)/giu, '');
+  return text.replace(/\b(?:energy|energetic)\b/giu, ' ');
 }
 
 // Infer a hint only from the head of a direct request. A word later in the
@@ -95,7 +91,7 @@ const DELIVERY_LEAD = /^(?:help (?:me|us)(?: to)?|(?:give|show|offer) (?:me|us)|
 const NEGATIVE_LEAD = /^(?:(?:i |we )?(?:do not|don't|never)(?: (?:want|need))?|not|no|avoid|skip|without|instead of)\s+/u;
 const HELP_FORMS = [
   ['reflection', /^(?:reflect(?:ing)?|reflections?)\b/u],
-  ['comparison', /^(?:compar(?:e|ing|isons?)|(?:choose|decide) between|weigh (?:my|our|the|these) (?:options|choices)|trade[ -]?offs?)\b/u],
+  ['comparison', /^(?:compar(?:e|ing|isons?)|(?:choose|decide|pick) (?:between|whether)|(?:choose|pick) .+ or |weigh (?:my|our|the|these) (?:options|choices)|trade[ -]?offs?)\b/u],
   ['action', /^(?:(?:next|one|simple|small|first|practical|manageable) steps?|steps? (?:can|could|should) i take)\b/u],
   ['preparation', /^(?:prepare|preparing|preparation|rehearse)\b/u],
   ['perspective', /^(?:perspective|make sense of|understand|reframe)\b/u]
@@ -103,30 +99,28 @@ const HELP_FORMS = [
 
 function requestedHelpFrom(text) {
   const requested = new Set();
-  for (const part of text.split(/[.!?;,\n]+|\s+(?:but|instead(?! of\b))\s+|\s+(?=(?:without|instead of)\s)/u)) {
-    let clause = part.trim().replace(/\s+/gu, ' ');
-    if (clause.startsWith('and ')) {
-      const followup = clause.slice(4);
-      // A new question or explicit instruction can follow a comma. A bare
-      // list item ("don't explain, discuss, and compare") shares the veto.
-      if (REQUEST_LEAD.test(followup) || NEGATIVE_LEAD.test(followup) || followup.startsWith('please ')) clause = followup;
-    }
-    clause = clause.replace(/^(?:(?:please|just|actually|instead(?! of\b)) )+/u, '');
-    const direct = REQUEST_LEAD.test(clause) || DELIVERY_LEAD.test(clause) || /^(?:compare|reflect|prepare|reframe)\b/u.test(clause);
-    const goal = clause.replace(REQUEST_LEAD, '').replace(/^please\s+/u, '');
-    const declined = NEGATIVE_LEAD.test(goal);
-    if (!direct && !declined) continue;
-    // A rejection covers each coordinated object ("don't give advice or
-    // compare them"). Only the first predicate of a positive ask is its goal.
-    const objects = declined ? goal.replace(NEGATIVE_LEAD, '').split(/\s+(?:or|and)\s+/u) : [goal];
-    for (const object of objects) {
-      const head = object.replace(/^(?:(?:most )?need to |you to |to )/u, '').replace(DELIVERY_LEAD, '')
-        .replace(/^(?:better|best|my|our|the|a|an|some|any|another)\s+/u, '');
-      const kind = /^what (?:can|could|should) (?:i|we) do\b/u.test(clause) ? 'action'
-        : HELP_FORMS.find(([, pattern]) => pattern.test(head))?.[0];
-      if (!kind) continue;
-      requested.delete(kind);
-      if (!declined) requested.add(kind);
+  for (const sentence of text.split(/[.!?;\n]+|\s+(?:but|instead(?! of\b))\s+|\s+(?=(?:without|instead of)\s)/u)) {
+    let declined = false;
+    for (const item of sentence.split(',')) {
+      let clause = item.trim().replace(/\s+/gu, ' ').replace(/^(?:and|or) /u, '');
+      // A bare list item shares the preceding veto. An independent request resets it.
+      if (REQUEST_LEAD.test(clause) || DELIVERY_LEAD.test(clause) || /^(?:please|just|actually) /u.test(clause)) declined = false;
+      clause = clause.replace(/^(?:(?:please|just|actually|instead(?! of\b)) )+/u, '');
+      const direct = REQUEST_LEAD.test(clause) || DELIVERY_LEAD.test(clause) || /^(?:compare|reflect|prepare|reframe)\b/u.test(clause);
+      const goal = clause.replace(REQUEST_LEAD, '').replace(/^please\s+/u, '');
+      declined ||= NEGATIVE_LEAD.test(goal);
+      if (!direct && !declined) continue;
+      const objects = declined ? goal.replace(NEGATIVE_LEAD, '').split(/\s+(?:or|and)\s+/u) : [goal];
+      for (const object of objects) {
+        const head = object.replace(/^(?:(?:most )?need to |you to |to )/u, '').replace(DELIVERY_LEAD, '')
+          .replace(/^(?:better|best|my|our|the|a|an|some|any|another)\s+/u, '');
+        const kind = /^should (?:i|we)\b.+\bor\b/u.test(clause) ? 'comparison'
+          : /^what (?:can|could|should) (?:i|we) do\b/u.test(clause) ? 'action'
+          : HELP_FORMS.find(([, pattern]) => pattern.test(head))?.[0];
+        if (!kind) continue;
+        requested.delete(kind);
+        if (!declined) requested.add(kind);
+      }
     }
   }
   return [...requested].at(-1) || null;
@@ -135,10 +129,6 @@ function requestedHelpFrom(text) {
 export function describeReadingQuestion(text = '') {
   if (!text.trim()) return { questionDisposition: 'absent', requestedHelp: null };
   const positive = affirmativeText(text).toLowerCase().replace(/[’‘ʼ＇]/gu, "'");
-  const form = positive.replace(/\b(?:right now|(?:for |in |over )?(?:(?:this|the coming|next) (?:week|month|season)|the next (?:few )?(?:days?|weeks?))|today|tomorrow|please)\b/gu, ' ')
-    .replace(/[^\p{L}\p{N}' ]/gu, ' ').replace(/\s+/gu, ' ').trim();
-  // An exclusion can leave just the words that introduced it, e.g. "I am
-  // not asking about career." Such wording supplies a veto without a subject.
-  const open = /^(?:i(?: am|'m)?|this is|it(?: is|'s)?|my question is)?$/.test(form) || OPEN_FORMS.some(pattern => pattern.test(form));
+  const open = subjectTokens(questionSubjectText(positive)).next().done;
   return { questionDisposition: open ? 'open' : 'specific', requestedHelp: requestedHelpFrom(positive) };
 }

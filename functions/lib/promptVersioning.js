@@ -14,13 +14,22 @@
  * - PATCH: Bug fixes, minor tweaks
  */
 
-export const READING_PROMPT_VERSION = '1.7.0';
+export const READING_PROMPT_VERSION = '1.7.1';
 
 /**
  * Version history for documentation and debugging.
  * Add entry when incrementing version.
  */
 export const VERSION_HISTORY = [
+  {
+    version: '1.7.1',
+    date: '2026-11-29',
+    notes: 'Restore open-question context, current-period forecasts and qualified Minor Arcana references.',
+    changes: [
+      'Let open questions use reflections, saved focus and spread defaults, and give explicit choices a decision lens when no subject supplies one.',
+      'Recognize upcoming periods in present-tense questions and read complete suit stages and courts through the drawn positions and orientations.'
+    ]
+  },
   {
     version: '1.7.0',
     date: '2026-11-29',

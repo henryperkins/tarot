@@ -37,9 +37,13 @@ export function collectGraphRAGAlerts(promptMeta = {}) {
     }
 
     const semanticRequested = graphMeta.semanticScoringRequested === true;
-    if (semanticRequested && graphMeta.semanticScoringAttempted === true && graphMeta.semanticScoringFallback) {
+    if (semanticRequested && graphMeta.semanticScoringFallback) {
         const reason = graphMeta.semanticScoringFallbackReason;
-        alerts.push(`GraphRAG semantic scoring fell back to keyword ranking${reason ? ` (${reason})` : ''}`);
+        if (reason === 'embeddings-not-configured') {
+            alerts.push('GraphRAG semantic scoring unavailable: embeddings are not configured');
+        } else if (graphMeta.semanticScoringAttempted === true) {
+            alerts.push(`GraphRAG semantic scoring fell back to keyword ranking${reason ? ` (${reason})` : ''}`);
+        }
     }
 
     return alerts;

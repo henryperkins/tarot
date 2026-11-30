@@ -6,13 +6,13 @@
     "fixtureSha256": "ff7922c809fbe948d78714ce4adccf0f026673495b744585a23c2d9530fbda51",
     "note": "Original scores are from the preserved 2026-10-24 Workers AI capture. Two Minor reference scores were refreshed for changed passage text. Seen regression evidence, not an independent holdout.",
     "minorReferenceRefresh": {
-      "capturedDate": "2026-11-23",
+      "capturedDate": "2026-11-30",
       "model": "@cf/baai/bge-m3",
       "caseIds": [
         "REL06",
         "REL10"
       ],
-      "sourceVectorSha256": "12dc540ae3d6606920cde859aa23b983f4a3f6da4970ac893cccc0ce66ac1894"
+      "sourceVectorSha256": "5516614958048bc6ac4a36f64581d7a64027996ff9d8c796c998ea160e8133ba"
     }
   },
   "caseOrder": [
@@ -273,8 +273,8 @@
           "cosine": 0.4782377453814811
         },
         "[\"suit-progression\",\"Pentacles:beginning\",\"general\",[\"ace of pentacles\",\"two of pentacles\",\"three of pentacles\"],\"tableu:suit-progression:Pentacles:beginning:general:0\"]": {
-          "promptTextHash": "38fb46da40309af6b32661b77b92cb471321bf983a34c57db21eaf1422cd9c30",
-          "cosine": 0.3927050416801994
+          "promptTextHash": "f1acb8c455711808948a77bcc454207f516464a5cf1807aa7cf258e0f6169896",
+          "cosine": 0.4101500501164637
         }
       }
     },
@@ -381,8 +381,8 @@
           "cosine": 0.3573236478286717
         },
         "[\"court-lineage\",\"Cups:alliance\",\"general\",[\"queen of cups\",\"king of cups\"],\"tableu:court-lineage:Cups:alliance:general:0\"]": {
-          "promptTextHash": "b4e869a0077747e9fee8c52fd49f049553a9c08eaaf8f915d7cd1bff7d7896c2",
-          "cosine": 0.3856257399857571
+          "promptTextHash": "21bea9d4d87ec0af2179056ec92397cd96171116bbe0c132dfd5273d4356e764",
+          "cosine": 0.36720404930308975
         }
       }
     }

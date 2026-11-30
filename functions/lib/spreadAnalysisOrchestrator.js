@@ -64,12 +64,17 @@ const FORECAST_START = [
   /(?<current>this)/u.source
 ].join('|');
 const FORECAST_INTERVAL = new RegExp(
-  `\\b(?:${FORECAST_START})\\s+(?<unit>(?:${Object.keys(FORECAST_UNIT_DAYS).join('|')})s?)\\b(?!\\s+(?:ago|of|so far|to date)\\b)`, 'giu'
+  `\\b(?:(?:${FORECAST_START})\\s+(?<unit>(?:${Object.keys(FORECAST_UNIT_DAYS).join('|')})s?)\\b(?!\\s+(?:ago|of|so far|to date)\\b)|(?<ahead>week|month|season|quarter)\\s+ahead\\b(?!\\s+of\\b))`, 'gu'
 );
 
-const MODAL_REQUEST = /(?:^|\b(?:how|what|which|when|where|why|who)\b.*?\s)(?:can|could|should|will|might)\b|\b(?:can|could|should|will|might)\s+(?:i|we|you)\b/u;
-const OUTLOOK_REQUEST = /\b(?:what|how)\s+(?:do|does)\b.*\b(?:suggest|indicate|predict|forecast|hold)\b/u;
-const PAST_EVENT = /\b(?:did|was|were|happened|(?:have|has|had)\s+(?:(?:\w+ly|already|just)\s+)*(?:\w+ed|been|done|gone|made|seen|taken|felt|known|meant|written|brought|said|thought))\b/u;
+const QUESTION_START = /^(?:(?:and|but|so|then) )?(?:how|what|which|when|where|why|who|can|could|should|will|might|would|do|does|did|is|are|am|was|were|has|have|had)\b/u;
+const PARTICIPLE = /(?:\w+ed|been|done|gone|made|seen|shown|taken|felt|known|meant|written|brought|said|thought)\b/u.source;
+const PAST_EVENT = new RegExp(String.raw`\b(?:did|was|were|happened|went|learnt|learned|taught|so far|to date|earlier this|looking back|(?:have|has|had)\s+(?:(?:\w+ly|already|just)\s+)*${PARTICIPLE})\b`, 'u');
+const PERFECT_QUESTION = new RegExp(String.raw`^(?:what|how|where|why|which|who|when)\s+(?:has|have|had)\b.*\b${PARTICIPLE}`, 'u');
+// In "what changed this week?" the question word itself is the subject.
+// Requiring an object or time phrase keeps "what unexpected opportunities" prospective.
+const SIMPLE_PAST_QUESTION = new RegExp(String.raw`^(?:what|who)\s+(?:${PARTICIPLE}|came|fell|took|gave|led|left|got|won|lost|found|broke|wrote|grew|became)\s+(?:this|the|during|for|from|in|into|to|at|on|out|up|apart|me|us|my|our|you|your|it|them)\b`, 'u');
+const STANDALONE_PERIOD = /^(?:(?:for|during|in|over) )?(?:this (?:day|week|month|season|quarter)|(?:the )?(?:week|month|season|quarter) ahead)\??$/u;
 
 /**
  * Detect if user question asks about a future timeframe.
@@ -84,23 +89,31 @@ const PAST_EVENT = /\b(?:did|was|were|happened|(?:have|has|had)\s+(?:(?:\w+ly|al
  */
 export function detectForecastTimeframe(userQuestion) {
   if (typeof userQuestion !== 'string') return null;
-  // A current period counts when it is in a prospective question, such as
-  // "What should I focus on this week?" A retrospective clause does not qualify.
   let horizon = 0;
-  const question = userQuestion.toLowerCase();
-  for (const { groups, index } of question.matchAll(FORECAST_INTERVAL)) {
-    if (groups.current) {
-      const clause = question.slice(0, index).split(/[.?!;,\n]/u).at(-1).trim();
-      const request = MODAL_REQUEST.exec(clause) || OUTLOOK_REQUEST.exec(clause);
-      if (!request || PAST_EVENT.test(clause.slice(request.index))) continue;
+  for (const [sentence] of userQuestion.toLowerCase().matchAll(/[^.!?;\n]+\??/gu)) {
+    // A coach question can ask about the past and then about the week ahead.
+    // Test the clause containing each interval, including text after the interval.
+    const clauses = sentence.trim().split(/,\s*|\s+(?:and|but)\s+(?=(?:how|what|which|when|where|why|who)\b)/u)
+      .map(clause => clause.replace(/^(?:i was|we were) (?:just )?wondering\s+/u, ''));
+    const firstAsk = clauses.findIndex(clause => QUESTION_START.test(clause));
+    for (const [index, clause] of clauses.entries()) {
+      // A leading interval ("This week, what ...?") belongs to the question.
+      // A separate statement ("I lost my job this week, what ...?") does not.
+      const standalone = STANDALONE_PERIOD.test(clause);
+      const request = (standalone ? clauses[index === 0 ? firstAsk : index - 1] : clause) || clause;
+      const isQuestion = firstAsk < 0 ? sentence.endsWith('?') : index >= firstAsk || standalone;
+      const currentOutlook = isQuestion && !PAST_EVENT.test(request) && !PERFECT_QUESTION.test(request) && !SIMPLE_PAST_QUESTION.test(request);
+      for (const { groups } of clause.matchAll(FORECAST_INTERVAL)) {
+        if ((groups.current || groups.ahead) && !currentOutlook) continue;
+        const unit = groups.unit || groups.ahead;
+        const amount = groups.relative || groups.duration;
+        const singular = unit.replace(/s$/u, '');
+        const impliedCount = singular === unit ? 1 : 3;
+        const count = amount ? FORECAST_WORD_COUNTS[amount] ?? Number(amount) : impliedCount;
+        const days = count * FORECAST_UNIT_DAYS[singular];
+        if (days) horizon = Math.max(horizon, days <= 14 ? 14 : days <= 30 ? 30 : 90);
+      }
     }
-    const amount = groups.relative || groups.duration;
-    const singular = groups.unit.replace(/s$/u, '');
-    const impliedCount = singular === groups.unit ? 1 : 3;
-    const count = amount ? FORECAST_WORD_COUNTS[amount] ?? Number(amount) : impliedCount;
-    const days = count * FORECAST_UNIT_DAYS[singular];
-    if (!days) continue;
-    horizon = Math.max(horizon, days <= 14 ? 14 : days <= 30 ? 30 : 90);
   }
   return horizon || null;
 }

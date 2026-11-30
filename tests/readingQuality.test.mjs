@@ -391,10 +391,12 @@ describe('detectHallucinatedCards', () => {
     });
 
     it('retains minor-card typo detection with valid ranks or explicit card context', () => {
-      for (const text of ['page of cupps', 'Pgae of Cups', '**pgae of cups**', 'pgae of cups card']) {
+      for (const text of ['page of cupps', 'Page of Cupps', '**"Page of Cupps"**', 'Pgae of Cups', '**pgae of cups**', 'pgae of cups card']) {
         assert.deepStrictEqual(detectHallucinatedCards(text, []), ['Page of Cups'], text);
         assert.strictEqual(analyzeCardCoverage(text, [{ card: 'Page of Cups' }]).coverage, 1, text);
       }
+      assert.equal(analyzeCardCoverage('**"IV of Wnads"**', [{ card: 'Four of Wands' }]).coverage, 1);
+      assert.deepStrictEqual(detectHallucinatedCards('**"IV of Wnads"**', []), ['Four of Wands']);
       assert.deepStrictEqual(detectHallucinatedCards('prince of cupss', [], 'thoth-a1'), ['Knight of Cups']);
       assert.deepStrictEqual(detectHallucinatedCards('valet of coupess', [], 'marseille-classic'), ['Page of Cups']);
     });

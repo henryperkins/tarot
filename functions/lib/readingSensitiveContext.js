@@ -27,6 +27,7 @@ const DENIAL_OR_ATTRIBUTION = /\b(?:not|never|no longer|used to|don't|didn't|doe
 // unspecified recovery. Additional subjects ("after surgery", etc.) do not fit.
 const ASKS_ABOUT_OWN_RECOVERY = /^(?:(?:how (?:can|could|do|might|should) i |what (?:can|could|should) i do to )(?:stay on track (?:in|with)|(?:find|get|seek) support (?:with|for)|support|sustain|maintain|focus on)|my question is about|i (?:want|need) to (?:ask about|focus on)) my (?:own )?recovery[?.!]*$/iu;
 const ASKS_FOR_SUPPORT = /^(?:how (?:can|could|do|should) i (?:find|get|seek|ask for) (?:help|support)|who (?:can|could|should) i (?:ask|turn to) for (?:help|support))(?: (?:with|for) (?:this|that|it))?$/iu;
+const OTHER_PERSON = /\b(?:he|she|they|him|her|them|their|his|hers|theirs|we|our|ours|us)\b/iu;
 
 // Commas and "and" can join a new request or simply continue its subject
 // ("my trauma and how it affects me"). Split only before an independent ask.
@@ -40,7 +41,7 @@ function hasSeparateUnrelatedRequest(text, topic) {
     const ask = clauses[i];
     if (!/^(?:what|where|how|when|which|why|who|should|can|could|my question|i (?:want|need) to (?:ask|focus))\b/iu.test(ask)) continue;
     if (topic.test(ask.toLowerCase()) || (topic === ADDICTION && ASKS_ABOUT_OWN_RECOVERY.test(ask))) return false;
-    if (!ASKS_FOR_SUPPORT.test(ask) && describeReadingQuestion(ask).questionDisposition === 'specific') return true;
+    if (OTHER_PERSON.test(ask) || (!ASKS_FOR_SUPPORT.test(ask) && describeReadingQuestion(ask).questionDisposition === 'specific')) return true;
   }
   return false;
 }
@@ -85,7 +86,7 @@ export function resolveReadingSensitiveContext(input = {}) {
   const notes = sources.filter(source => source.kind === 'reflection' || source.kind === 'cardReflection');
   const selected = input.contextSelection;
   const relevantNote = note => !question.trim() || (
-    selected?.source === 'reflections' && selected.selectedSourceIds?.includes(note.id)
+    selected?.source === 'reflections' && selected.selectedSourceIds?.includes(note.id) && !OTHER_PERSON.test(question)
   );
   const decisions = notes.map(source => ({ source, status: evidence(source.text) }));
   if (decisions.some(note => note.status === 'excluded')) addiction = 'excluded';

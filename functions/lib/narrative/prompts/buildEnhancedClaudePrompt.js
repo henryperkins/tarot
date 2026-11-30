@@ -1172,7 +1172,7 @@ export function buildEnhancedClaudePrompt({
     retrievalSummary.disabledByEnv = !graphragEnabled;
     if (!graphragEnabled) retrievalSummary.skippedReason = 'disabled_by_env';
     else if (graphRAGIntegrity.removedBlockCount > 0) retrievalSummary.skippedReason = 'reference_integrity_failed';
-    retrievalSummary.includedInPrompt = passagesUsed > 0;
+    retrievalSummary.includedInPrompt = graphRAGInjectionMode !== 'none';
     if (!retrievalSummary.skippedReason && graphRAGInjectionMode === 'none') {
       if (!graphragEnabled) {
         retrievalSummary.skippedReason = 'disabled_by_env';

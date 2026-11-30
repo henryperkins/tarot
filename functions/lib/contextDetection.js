@@ -146,18 +146,30 @@ export function resolveContextSelection(input = {}, spreadKey, options = {}) {
     }));
   }
   const question = group('question', sources.filter((entry) => entry.kind === 'question'));
-  const { questionDisposition, requestedHelp } = describeReadingQuestion(question.entries.map(entry => entry.text).join(' '));
-  // Decision wording describes the help requested. Concrete subjects compete
-  // using their own evidence. The Decision spread still supplies its default
-  // when the reader leaves the subject open.
-  question.reading.decision = 0;
+  const questionText = question.entries.map(entry => entry.text).join(' ');
+  const { questionDisposition, requestedHelp } = describeReadingQuestion(questionText);
+  // "Should I" is common to every topic. An explicit choice can supply a
+  // lens of its own when there is no concrete subject such as a job offer.
+  const hasQuestionTopic = Object.entries(question.reading).some(([key, score]) => key !== 'decision' && score > 0)
+    || Object.values(question.graph).some(score => score > 0);
+  const choiceOnly = !hasQuestionTopic && !excludedContexts.reading.includes('decision')
+    && (requestedHelp === 'comparison' || positiveContextPhrases(questionText, [
+      'decision', 'deciding', 'dilemma', 'crossroads'
+    ]).length > 0);
+  question.reading.decision = choiceOnly ? 1 : 0;
   const notes = group('reflections', sources.filter((entry) => ['reflection', 'cardReflection'].includes(entry.kind)));
   const paths = group('decisionPaths', sources.filter((entry) => entry.kind === 'decisionPath'));
   const focus = group('focusAreas', sources.filter((entry) => entry.kind === 'savedFocus'));
   const hasEvidence = (entry) => [...Object.values(entry.reading), ...Object.values(entry.graph)].some((score) => score > 0);
-  const selected = (questionDisposition === 'specific' ? question : null)
-    || [notes, paths, focus].find(hasEvidence);
   const normalizedSpread = typeof spreadKey === 'string' ? spreadKey.toLowerCase() : '';
+  const readingDefault = SPREAD_CONTEXT_DEFAULTS[normalizedSpread];
+  const graphDefault = GRAPH_RAG_SPREAD_DEFAULTS[normalizedSpread];
+  const allowedReadingDefault = excludedContexts.reading.includes(readingDefault) ? null : readingDefault;
+  const allowedGraphDefault = excludedContexts.graph.includes(graphDefault) ? null : graphDefault;
+  const spreadDefault = allowedReadingDefault || allowedGraphDefault;
+  const selected = (questionDisposition === 'specific' ? question : null)
+    || [notes, paths, focus].find(hasEvidence)
+    || (choiceOnly && !spreadDefault ? question : null);
   let clarifiedBy = null;
   const contributors = new Set();
   const pick = (taxonomy, priority) => {
@@ -183,11 +195,11 @@ export function resolveContextSelection(input = {}, spreadKey, options = {}) {
     questionDisposition,
     requestedHelp,
     excludedContexts,
-    context: selected
-      ? normalizeContext(pick('reading', ['decision', 'wellbeing', 'love', 'career', 'self', 'spiritual']), options)
-      : inferContext('', spreadKey, options),
-    graphRAGContext: selected ? pick('graph', GRAPH_RAG_CONTEXT_PRIORITY) : inferGraphRAGContext('', spreadKey),
-    source: selected?.source || (SPREAD_CONTEXT_DEFAULTS[normalizedSpread] || GRAPH_RAG_SPREAD_DEFAULTS[normalizedSpread] ? 'spread' : 'none'),
+    context: normalizeContext(selected
+      ? pick('reading', ['decision', 'wellbeing', 'love', 'career', 'self', 'spiritual'])
+      : allowedReadingDefault || 'general', options),
+    graphRAGContext: selected ? pick('graph', GRAPH_RAG_CONTEXT_PRIORITY) : allowedGraphDefault || 'general',
+    source: selected?.source || (spreadDefault ? 'spread' : 'none'),
     clarifiedBy,
     selectedSourceIds: []
   };

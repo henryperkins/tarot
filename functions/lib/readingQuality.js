@@ -392,7 +392,14 @@ function extractCardCandidates(text = '') {
     if (!normalized || normalized.length < FUZZY_MIN_LENGTH) return;
 
     const existing = candidates.get(normalized);
+    const parts = splitMinorTitle(cleaned);
     if (existing) {
+      // A formatted heading can include punctuation around an otherwise
+      // parseable title. Keep the spelling whose offsets can be found in prose.
+      if (!existing.parts && parts) {
+        existing.parts = parts;
+        existing.text = cleaned;
+      }
       existing.explicit = existing.explicit || explicit;
       return;
     }
@@ -400,7 +407,7 @@ function extractCardCandidates(text = '') {
     candidates.set(normalized, {
       text: cleaned,
       normalized,
-      parts: splitMinorTitle(cleaned),
+      parts,
       explicit: Boolean(explicit)
     });
   };

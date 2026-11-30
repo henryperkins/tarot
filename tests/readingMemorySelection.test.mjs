@@ -825,6 +825,7 @@ test('the subject of the current question governs food preferences independently
 test('shared pronouns and auxiliaries cannot authorize an unrelated food memory through a reflection', () => {
   for (const [userQuestion, reflectionsText] of [
     ['How can we prepare for our violin audition?', 'We prefer simple meals.'],
+    ['What energy should I bring to my violin audition?', 'I bring simple meals.'],
     ['I have a violin audition. How can I prepare?', 'I have simple meals after work.'],
     ["We've scheduled our violin audition.", "We've cooked simple meals."]
   ]) {

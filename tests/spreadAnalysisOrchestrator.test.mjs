@@ -7,6 +7,8 @@ import { collectGraphRAGAlerts } from '../functions/lib/graphRAGAlerts.js';
 import { MAJOR_ARCANA_PASSAGES } from '../functions/lib/knowledgeBase.js';
 import { resolveReadingCards } from '../functions/lib/readingCardResolution.js';
 import { formatUsageSummary } from '../src/components/reading/complete/sourceUsageSummary.js';
+import { SPREADS } from '../src/data/spreads.js';
+import { buildGuidedQuestion, buildLocalCreativeQuestion, INTENTION_DEPTH_OPTIONS, INTENTION_TOPIC_OPTIONS } from '../src/lib/intentionCoach.js';
 
 const QUESTION = 'How can I stay open with someone I care about?';
 const RELATIONSHIP = { key: 'relationship', name: 'Relationship Snapshot' };
@@ -26,6 +28,26 @@ test('recognizes current-period outlooks for named subjects and keeps past event
   for (const [question, expected] of [
     ['How will Mercury retrograde affect me this month?', 30],
     ['What do the transits suggest for this week?', 14],
+    ['What does this week hold for me?', 14],
+    ['What do I need to know this week?', 14],
+    ['This week, what deserves my attention?', 14],
+    ['This week, what did I learn?', null],
+    ['What did I learn, this week?', null],
+    ['During this month, was I on track?', null],
+    ['What does the week ahead hold?', 14],
+    ['What does the month ahead hold?', 30],
+    ['What did this week teach me?', null],
+    ['What changed this week?', null],
+    ['What made this week so difficult?', null],
+    ['Who helped me this week?', null],
+    ['What unexpected opportunities should I look for this week?', 14],
+    ['What has this month brought me so far?', null],
+    ['What has this week shown me?', null],
+    ['How has work changed this month?', null],
+    ['Did I decide what to study this week?', null],
+    ['I lost my job this week, what can I do for income?', null],
+    ['I was laid off this week, what should I do now?', null],
+    ['Did I miss the week ahead of my appointment?', null],
     ['Which direction should the team take this quarter?', 90],
     ['What effect will Mercury have on me this month?', 30],
     ['I was wondering what should I focus on this week?', 14],
@@ -33,6 +55,7 @@ test('recognizes current-period outlooks for named subjects and keeps past event
     ['What could I have written this week?', null],
     ['What did the transits suggest this week?', null],
     ['We opened a can of paint this week.', null],
+    ['I know what to do this week.', null],
     ['What will the team need? Our plans changed this week.', null]
   ]) {
     assert.equal(detectForecastTimeframe(question), expected, question);
@@ -46,6 +69,22 @@ test('a prospective transit question returns the requested ephemeris forecast', 
     referenceTime: '2026-01-08T12:00:00.000Z'
   }, 'transit-outlook', {});
   assert.equal(analysis.ephemerisForecast?.forecastDays, 14);
+});
+
+test('the weekly selection keeps its horizon across local and guided coach questions', () => {
+  const questions = new Set();
+  for (const spreadKey of [undefined, ...Object.keys(SPREADS)]) {
+    for (const topic of INTENTION_TOPIC_OPTIONS) {
+      for (const depth of INTENTION_DEPTH_OPTIONS) {
+        for (let seed = 0; seed < 128; seed++) {
+          questions.add(buildGuidedQuestion({ spreadKey, topic: topic.value, depth: depth.value, timeframe: 'week', seed }));
+          questions.add(buildLocalCreativeQuestion({ spreadKey, focus: topic.focus, topicLabel: topic.label, depthLabel: depth.label,
+            pattern: depth.pattern, closing: depth.closing, timeframePhrase: 'this week', seed }));
+        }
+      }
+    }
+  }
+  for (const question of questions) assert.equal(detectForecastTimeframe(question), 14, question);
 });
 
 for (const [label, env] of [['keyword', ENABLED], ['semantic', { ...ENABLED, ENABLE_SEMANTIC_SCORING: 'true' }]]) {

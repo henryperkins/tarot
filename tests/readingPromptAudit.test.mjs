@@ -133,14 +133,24 @@ test('a reversed Major gets its reversed image reading without the upright senso
 test('complete suit stages and court alliances use the authored reference prose', () => {
   for (const [names, type, patternId] of [
     [['Ace of Wands', 'Two of Wands', 'Three of Wands'], 'suit-progression', 'Wands:beginning'],
-    [['Page of Cups', 'Queen of Cups'], 'court-lineage', 'Cups:alliance'],
+    [['Queen of Cups', 'King of Cups'], 'court-lineage', 'Cups:alliance'],
     [['Page of Cups', 'Knight of Cups', 'Queen of Cups', 'King of Cups'], 'court-lineage', 'Cups:council']
   ]) {
-    const graph = buildGraphContext(draw(names));
+    const cardsInfo = draw(names, { reversals: names.map(() => true) });
+    const graph = buildGraphContext(cardsInfo);
     const passage = collectPassageCandidates(graph.graphKeys).find(row => row.patternId === patternId);
     assert.ok(passage);
     assert.equal(passage.isPartialPattern, false);
     assert.equal(passage.promptText, getPassagesForPattern(type, patternId).passages[0].text);
+    const { userPrompt } = buildEnhancedClaudePrompt({
+      cardsInfo, spreadInfo: threeCard, userQuestion: 'How should I manage my workload?',
+      graphRAGPayload: { passages: [passage] }, promptBudgetEnv: env
+    });
+    assert.ok(userPrompt.includes(passage.promptText));
+    assert.match(passage.promptText, /drawn positions? and orientations?/i);
+    if (type === 'court-lineage') assert.match(passage.promptText, /do not infer actual people/i);
+    else assert.match(passage.promptText, /including reversals, without assuming chronological order/i);
+    assert.doesNotMatch(userPrompt, /start small, move fast|feelings are organizing into relationship/i);
   }
 });
 

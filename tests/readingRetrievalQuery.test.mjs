@@ -235,6 +235,41 @@ test('uncategorized subject matching retains English, Spanish and Japanese subje
   }
 });
 
+test('an excluded Spanish topic leaves the affirmative clause available to retrieval and memory selection', () => {
+  for (const contrast of ['pero', 'sino', 'en cambio']) {
+    const userQuestion = 'No quiero hablar de una entrevista de trabajo, ' + contrast + ' quiero preparar mi audición de violín.';
+    const sources = sourceModule.prepareReadingContextSources({ userQuestion });
+    const selection = resolveContextSelection({ sources }, 'single');
+    assert.equal(selection.context, 'general');
+    assert.match(selection.retrievalContentText, /audicion de violin/);
+    assert.doesNotMatch(selection.retrievalContentText, /entrevista|trabajo/);
+    const [question] = queryModule.projectReadingContextSpans(sources, selection);
+    assert.equal(question.spans.length, 1);
+    const [span] = question.spans;
+    assert.equal(question.source.text.slice(span.start, span.end), selection.retrievalContentText);
+  }
+});
+
+test('current constraints can reach an uncategorized query without word overlap or authority over saved memories', () => {
+  const fields = {
+    userQuestion: 'Violin audition?',
+    reflectionsText: 'I only have ten minutes each evening.',
+    cardsInfo: [
+      { userReflection: 'They asked for two contrasting pieces.' },
+      { userReflection: 'The deadline is Friday.' },
+      { userReflection: 'I prefer simple meals.' }
+    ]
+  };
+  const sources = sourceModule.prepareReadingContextSources(fields);
+  const selected = resolveContextSelection({ sources });
+  for (const note of [fields.reflectionsText, fields.cardsInfo[0].userReflection, fields.cardsInfo[1].userReflection]) {
+    assert.ok(selected.retrievalContentText.includes(note), note);
+  }
+  assert.doesNotMatch(selected.retrievalQuery, /simple meals/);
+  const eligibleForMemory = queryModule.projectReadingContextSpans(sources, selected);
+  assert.deepEqual(eligibleForMemory.filter(entry => entry.spans.length).map(entry => entry.source.id), ['question']);
+});
+
 test('folding an accented subject keeps its offset in the original card reflection', () => {
   const userReflection = 'Detrás de la cafetería, mi violín necesita cuerdas.'.normalize('NFD');
   const sources = sourceModule.prepareReadingContextSources({

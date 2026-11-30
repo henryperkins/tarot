@@ -18,6 +18,15 @@ function resolve(userQuestion, other = {}) {
   return resolveReadingSensitiveContext({ sources, contextSelection });
 }
 
+test('an open follow-up keeps the disclosed subject whereas a new concrete request supersedes it', () => {
+  assert.equal(resolve('I have an addiction. What should I do next?').addiction, 'self');
+  assert.equal(resolve('I have an addiction. What should I do next about my rent?').addiction, 'unconfirmed');
+  assert.equal(resolve('I have an addiction. What should she do next?').addiction, 'unconfirmed');
+  assert.equal(resolve('I have an addiction. What do we need to talk about?').addiction, 'unconfirmed');
+  assert.equal(resolve('Where do things stand between us?', { reflectionsText: 'I have an addiction.' }).addiction, 'absent');
+  assert.equal(resolve('What am I not seeing?', { focusAreas: ['addiction recovery'] }).addiction, 'absent');
+});
+
 test('only an explicit current first-person addiction or sobriety subject admits either specialized variant', () => {
   for (const question of [recovery, 'How can I seek support for my addiction?', 'I’m in recovery from alcohol addiction.',
     'What helps with my recovery from addiction?', 'How can I support my sobriety?', 'I have a substance use disorder.',

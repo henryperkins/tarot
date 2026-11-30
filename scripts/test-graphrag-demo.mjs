@@ -84,7 +84,7 @@ if (healingContext) {
 
   const formatted = formatPassagesForPrompt(passages);
   assertOk(formatted.length > 0, 'Healing Arc: Should produce formatted output');
-  assertOk(formatted.includes('Retrieved Wisdom'), 'Healing Arc: Should include header');
+  assertOk(formatted.startsWith('**Tableu Tarot Canon references:**'), 'Healing Arc: Should include header');
   assertOk(formatted.includes('Healing Arc'), 'Healing Arc: Should include triad title');
 
   console.log('📝 Formatted for LLM Prompt:\n');

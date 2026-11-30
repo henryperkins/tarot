@@ -460,7 +460,7 @@ async function exerciseBoundary(fixture, originalPayload, summary) {
     assert.equal(built.promptMeta.sourceUsage.graphRAG.mode, 'summary');
     assert.ok(built, 'valid registry selections must reach summary mode under a test soft budget');
     assert.equal(built.promptMeta.sourceUsage.graphRAG.passagesUsedInPrompt, 0);
-    assert.equal(built.promptMeta.graphRAG.includedInPrompt, false);
+    assert.equal(built.promptMeta.graphRAG.includedInPrompt, true);
     assert.match(built.userPrompt, /CARD GUARDRAIL/);
     summary.boundaries[boundary] = { mode: 'summary', passages: 0, softBudget, adapter: 'verified-registry-soft-budget-v3' };
   } else if (boundary === 'partial-path') {

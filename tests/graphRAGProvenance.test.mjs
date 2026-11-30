@@ -6,6 +6,7 @@ import { buildEnhancedClaudePrompt } from '../functions/lib/narrative/prompts.js
 import { buildGraphRAGReferenceBlock } from '../functions/lib/narrative/prompts/graphRAGReferenceBlock.js';
 import { TRIAD_PASSAGES } from '../functions/lib/knowledgeBase.js';
 import { clearEmbeddingCache } from '../functions/lib/embeddings.js';
+import { collectGraphRAGAlerts } from '../functions/lib/graphRAGAlerts.js';
 import { performSpreadAnalysis } from '../functions/lib/spreadAnalysisOrchestrator.js';
 import { buildGraphRAGTelemetry } from '../functions/lib/telemetrySchema.js';
 
@@ -122,6 +123,8 @@ describe('GraphRAG scoring provenance', () => {
 
     assert.equal(graphRAGPayload.rankingStrategy, 'keyword');
     assert.equal(graphRAGPayload.retrievalSummary.semanticScoringFallbackReason, 'embeddings-not-configured');
+    assert.equal(graphRAGPayload.retrievalSummary.semanticScoringAttempted, false);
+    assert.ok(collectGraphRAGAlerts({ graphRAG: graphRAGPayload.retrievalSummary }).some(message => message.includes('not configured')));
   });
 
   it('reports why semantic scoring fell back when no scored payload was prefetched', () => {

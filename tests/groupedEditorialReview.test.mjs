@@ -41,6 +41,21 @@ test('review includes retrieved Minor and court membership variants in the exist
   assert.ok(grouped(bad).mechanical.issues.some(issue => issue.code === 'absent_court_role'));
 });
 
+test('complete references are independently checked for conditional language, orientations and scope', () => {
+  const all = rows();
+  const stage = all.find(row => row.kind === 'referenceMinor' && row.patternId === 'Wands:beginning:1-2-3');
+  const court = all.find(row => row.kind === 'referenceCourt' && row.patternId === 'Cups:court:Queen-King');
+  stage.suppliedText = 'Start small and move fast.';
+  court.suppliedText = 'Your feelings are organizing into relationship.';
+  const { issues } = grouped([stage, court]).mechanical;
+  for (const row of [stage, court]) {
+    const codes = issues.filter(issue => issue.rowId === row.reviewId).map(issue => issue.code);
+    assert.ok(codes.includes('missing_conditional_theme'));
+    assert.ok(codes.includes('missing_orientation_boundary'));
+    assert.ok(codes.includes(row === stage ? 'missing_order_boundary' : 'missing_court_boundary'));
+  }
+});
+
 test('one pair review contains its direct theme and three deck projections with exact duplicates grouped', () => {
   const review = grouped();
   const pair = review.groups.find(group => group.id === 'pair:death-temperance-star:14-17');

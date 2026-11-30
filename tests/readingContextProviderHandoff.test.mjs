@@ -152,7 +152,8 @@ test('the budgeted preparation reading keeps both reader intent and graph summar
         assert.match(user, /Requested help: preparation/);
         assert.match(user, /TABLEU TAROT PATTERN SUMMARY/);
         assert.equal(result.promptMeta.sourceUsage.graphRAG.mode, 'summary');
-        assert.equal(result.promptMeta.graphRAG.includedInPrompt, false);
+        assert.equal(result.promptMeta.graphRAG.includedInPrompt, true);
+        assert.equal(result.promptMeta.graphRAG.passagesUsedInPrompt, 0);
       });
     }
   });
