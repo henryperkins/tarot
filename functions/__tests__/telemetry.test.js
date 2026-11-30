@@ -5,6 +5,7 @@ import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { maybeLogPromptPayload, summarizeNarrativeEnhancements } from '../lib/readingTelemetry.js';
+import { resolveContextSelection } from '../lib/contextDetection.js';
 import { buildEnhancedClaudePrompt } from '../lib/narrative/prompts.js';
 import { estimateTokenCount } from '../lib/narrative/prompts/budgeting.js';
 import { parseUserContext } from '../lib/narrative/prompts/userContext.js';
@@ -502,43 +503,44 @@ describe('reversal formatter', () => {
 });
 
 describe('context diagnostics propagation', () => {
-  it('pushes unknown context warnings into diagnostics array', () => {
-    const diagnostics = [];
-    const themes = {
-      reversalCount: 0,
-      reversalDescription: {
-        name: 'All Upright',
-        description: 'No reversals present.',
-        guidance: 'Read cards in their upright flow.'
-      },
-      knowledgeGraph: {},
-      suitCounts: {},
-      elementCounts: {}
-    };
+  const careerReading = {
+    spreadInfo: { key: 'single', name: 'One-Card Insight' },
+    cardsInfo: [
+      { card: 'The Star', position: 'Theme', number: 17, orientation: 'Upright', meaning: 'Hope and healing.' }
+    ],
+    userQuestion: 'How can I prepare for my job interview?'
+  };
 
-    const { contextDiagnostics } = buildEnhancedClaudePrompt({
-      spreadInfo: { name: 'One-Card Insight' },
-      cardsInfo: [
-        { card: 'The Star', position: 'Theme', number: 17, orientation: 'Upright', meaning: 'Hope and healing.' }
-      ],
-      userQuestion: 'What should I know?',
-      reflectionsText: '',
-      themes,
-      spreadAnalysis: null,
-      context: 'mystery-context',
-      visionInsights: [],
-      deckStyle: 'rws-1909',
+  it('infers career without warning when a direct caller passes an unknown legacy context', () => {
+    const { contextDiagnostics, promptMeta } = buildEnhancedClaudePrompt({
+      ...careerReading,
+      context: 'mystery-context'
+    });
+
+    assert.deepEqual(contextDiagnostics, []);
+    assert.equal(promptMeta.context.normalized, 'career');
+  });
+
+  it('strips the legacy context from a public request and infers career from its question', () => {
+    const parsed = safeParseReadingRequest({ ...careerReading, context: 'mystery-context' });
+    assert.equal(parsed.success, true, parsed.error);
+    assert.equal(Object.hasOwn(parsed.data, 'context'), false);
+    assert.equal(buildEnhancedClaudePrompt(parsed.data).promptMeta.context.normalized, 'career');
+  });
+
+  it('reports one warning to the caller and uses general for an unknown resolved context', () => {
+    const diagnostics = [];
+    const selection = resolveContextSelection(careerReading, careerReading.spreadInfo.key);
+    const { contextDiagnostics, promptMeta } = buildEnhancedClaudePrompt({
+      ...careerReading,
+      contextSelection: { ...selection, context: 'mystery-context' },
       contextDiagnostics: diagnostics
     });
 
     assert.equal(diagnostics.length, 1);
-    assert.equal(contextDiagnostics.length, 1);
-    assert.match(contextDiagnostics[0], /Unknown context/);
-
-    const normalized = normalizeContext('mystery-context', {
-      onUnknown: (msg) => diagnostics.push(msg)
-    });
-    assert.equal(normalized, 'general');
+    assert.match(diagnostics[0], /Unknown context "mystery-context"/);
+    assert.deepEqual(contextDiagnostics, diagnostics);
+    assert.equal(promptMeta.context.normalized, 'general');
   });
 
   it('reports relationship clarifier truncation diagnostics when prompt input exceeds contract', () => {
@@ -610,7 +612,7 @@ describe('prompt builder resilience', () => {
       assert.equal(typeof sanitized, 'string', 'Reflections must remain inside a complete context-data block');
       assert.ok(!sanitized.includes('#'), 'Sanitized reflections should strip markdown headings');
       assert.equal(sanitized.length, length, 'Retain accepted context up to the 5000-character input limit');
-      assert.ok(sanitized.startsWith('Heading This is a very long reflection '));
+      assert.ok(sanitized.startsWith('Heading\nThis is a very long reflection '));
       const usage = promptMeta.sourceUsage.userContext.fields.reflections;
       assert.equal(usage.includedLength, length);
       assert.equal(usage.sanitizationChanged, true);
@@ -794,7 +796,7 @@ describe('context and deck style validation signals', () => {
     );
   });
 
-  it('prefers theme deckStyle and surfaces diagnostics on conflict', () => {
+  it('uses the explicitly requested deck and reports the conflict with spread and theme decks', () => {
     const { promptMeta, contextDiagnostics } = buildEnhancedClaudePrompt({
       spreadInfo: { name: 'Three-Card Story (Past · Present · Future)', deckStyle: 'marseille-classic' },
       cardsInfo: [
@@ -822,11 +824,9 @@ describe('context and deck style validation signals', () => {
       promptBudgetEnv: { GRAPHRAG_ENABLED: 'false' }
     });
 
-    assert.equal(promptMeta.deckStyle, 'thoth-a1');
-    assert.ok(
-      Array.isArray(contextDiagnostics) &&
-      contextDiagnostics.some((d) => d.includes('deck-style')),
-      'Deck style conflicts should surface diagnostics'
-    );
+    assert.equal(promptMeta.deckStyle, 'rws-1909');
+    const deckWarnings = contextDiagnostics.filter(message => message.startsWith('[deck-style]'));
+    assert.equal(deckWarnings.length, 1);
+    assert.match(deckWarnings[0], /Using "rws-1909"/);
   });
 });
