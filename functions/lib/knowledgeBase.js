@@ -1140,9 +1140,9 @@ export const DYAD_PASSAGES = {
                 source: 'Tableu Tarot Canon',
                 context: 'addiction',
                 archetypalText:
-                    'Addiction affects relationship choices. The Devil shows the hook, and the Lovers asks you to choose what supports freedom and health. Seek support, create boundaries, reduce access, and choose the path that strengthens recovery—one honest decision at a time.',
+                    'For questions about addiction, recovery or sobriety, The Devil can invite reflection on what feels restrictive. The Lovers can suggest choosing in line with your values. If support would help, what is one choice you would like to make, and who could support you in it?',
                 text:
-                    'Addiction affects relationship choices. The Devil shows the hook, and the Lovers asks you to choose what supports freedom and health. Seek support, create boundaries, reduce access, and choose the path that strengthens recovery—one honest decision at a time.',
+                    'For questions about addiction, recovery or sobriety, The Devil can invite reflection on what feels restrictive. The Lovers can suggest choosing in line with your values. If support would help, what is one choice you would like to make, and who could support you in it?',
                 tags: ['addiction', 'recovery', 'choices', 'support', 'freedom']
             }
         ]
@@ -1664,6 +1664,14 @@ export const DYAD_PASSAGES = {
     }
 };
 
+const suitStageBoundary = 'Read each drawn position and orientation, including reversals, without assuming chronological order.';
+const courtBoundary = 'Read the symbolic roles through their drawn positions and orientations. Do not infer actual people, family history, or events.';
+
+function minorPassageText(interpretation, boundary) {
+    const text = `${interpretation} ${boundary}`;
+    return { text, archetypalText: text };
+}
+
 /**
  * Curated passages for suit progressions.
  */
@@ -1674,10 +1682,10 @@ export const SUIT_PROGRESSION_PASSAGES = {
             passages: [
                 {
                     source: 'Tableu Tarot Canon',
-                    archetypalText:
-                    'Early Wands energy is spark and momentum. Start small, move fast, and protect your enthusiasm with simple structure so inspiration can become something real.',
-                    text:
-                        'Early Wands energy is spark and momentum. Start small, move fast, and protect your enthusiasm with simple structure so inspiration can become something real.',
+                    ...minorPassageText(
+                        'Early Wands can hold the excitement of an idea alongside hesitation about acting on it. A small experiment might help you decide how much time or effort the idea deserves.',
+                        suitStageBoundary
+                    ),
                     tags: ['creativity', 'momentum', 'beginnings']
                 }
             ]
@@ -1687,10 +1695,10 @@ export const SUIT_PROGRESSION_PASSAGES = {
             passages: [
                 {
                     source: 'Tableu Tarot Canon',
-                    archetypalText:
-                    'Mid Wands can feel like heat: competition, visibility, and friction. Choose your battles, refine your message, and keep the flame aimed at what matters most.',
-                    text:
-                        'Mid Wands can feel like heat: competition, visibility, and friction. Choose your battles, refine your message, and keep the flame aimed at what matters most.',
+                    ...minorPassageText(
+                        'The middle Wands can bring competing demands into focus. Which effort deserves your attention, and where might a pause leave you more room to choose?',
+                        suitStageBoundary
+                    ),
                     tags: ['competition', 'focus', 'pressure']
                 }
             ]
@@ -1700,10 +1708,10 @@ export const SUIT_PROGRESSION_PASSAGES = {
             passages: [
                 {
                     source: 'Tableu Tarot Canon',
-                    archetypalText:
-                    'Late Wands moves quickly, but it can burn out. Sustain the pace through boundaries, delegation, and rest. The goal is durable impact, not constant intensity.',
-                    text:
-                        'Late Wands moves quickly, but it can burn out. Sustain the pace through boundaries, delegation, and rest. The goal is durable impact, not constant intensity.',
+                    ...minorPassageText(
+                        'The later Wands can raise questions about pace and responsibility. Depending on the draw, protecting some time, sharing a task or seeing one commitment through might fit.',
+                        suitStageBoundary
+                    ),
                     tags: ['burnout', 'responsibility', 'sustainability']
                 }
             ]
@@ -1716,10 +1724,10 @@ export const SUIT_PROGRESSION_PASSAGES = {
             passages: [
                 {
                     source: 'Tableu Tarot Canon',
-                    archetypalText:
-                    'Early Cups opens the heart: connection, receptivity, and shared joy. Let support in and notice what feels nourishing.',
-                    text:
-                        'Early Cups opens the heart: connection, receptivity, and shared joy. Let support in and notice what feels nourishing.',
+                    ...minorPassageText(
+                        'The early Cups can invite curiosity about giving and receiving care. Notice which forms of contact feel welcome and where you might want more time.',
+                        suitStageBoundary
+                    ),
                     tags: ['connection', 'love', 'receptivity']
                 }
             ]
@@ -1729,10 +1737,10 @@ export const SUIT_PROGRESSION_PASSAGES = {
             passages: [
                 {
                     source: 'Tableu Tarot Canon',
-                    archetypalText:
-                    'Mid Cups invites discernment about feelings and emotional choices. Use only the roles of the drawn cards to explore what deserves attention, which possibilities fit and what a caring response could be. The stage alone does not establish grief or a personal history.',
-                    text:
+                    ...minorPassageText(
                         'Mid Cups invites discernment about feelings and emotional choices. Use only the roles of the drawn cards to explore what deserves attention, which possibilities fit and what a caring response could be. The stage alone does not establish grief or a personal history.',
+                        suitStageBoundary
+                    ),
                     tags: ['discernment', 'grief', 'clarity']
                 }
             ]
@@ -1742,10 +1750,10 @@ export const SUIT_PROGRESSION_PASSAGES = {
             passages: [
                 {
                     source: 'Tableu Tarot Canon',
-                    archetypalText:
-                    'Late Cups is emotional maturity: choosing what nourishes, releasing what doesn’t, and building secure joy. Satisfaction grows when boundaries and love cooperate.',
-                    text:
-                        'Late Cups is emotional maturity: choosing what nourishes, releasing what doesn’t, and building secure joy. Satisfaction grows when boundaries and love cooperate.',
+                    ...minorPassageText(
+                        'The later Cups can invite reflection on what still feels nourishing. The draw might point toward enjoying what is here, asking for more or letting a wish change.',
+                        suitStageBoundary
+                    ),
                     tags: ['maturity', 'fulfillment', 'boundaries']
                 }
             ]
@@ -1758,10 +1766,10 @@ export const SUIT_PROGRESSION_PASSAGES = {
             passages: [
                 {
                     source: 'Tableu Tarot Canon',
-                    archetypalText:
-                    'Early Swords brings insight and tough decisions. Let clarity be compassionate: tell the truth without turning it into self-attack.',
-                    text:
-                        'Early Swords brings insight and tough decisions. Let clarity be compassionate: tell the truth without turning it into self-attack.',
+                    ...minorPassageText(
+                        'The early Swords can bring a question of clarity into focus. It may help to name what you know, what you are still weighing and how you want to speak about it.',
+                        suitStageBoundary
+                    ),
                     tags: ['truth', 'decision', 'clarity']
                 }
             ]
@@ -1771,10 +1779,10 @@ export const SUIT_PROGRESSION_PASSAGES = {
             passages: [
                 {
                     source: 'Tableu Tarot Canon',
-                    archetypalText:
-                    'Mid Swords highlights conflict and strategy. Choose peace when possible, rest when needed, and don’t confuse “winning” with “being well.”',
-                    text:
-                        'Mid Swords highlights conflict and strategy. Choose peace when possible, rest when needed, and don’t confuse “winning” with “being well.”',
+                    ...minorPassageText(
+                        'The middle Swords can invite a closer look at tension and the cost of pursuing an argument. Stepping back or asking a direct question might fit the matter at hand.',
+                        suitStageBoundary
+                    ),
                     tags: ['conflict', 'rest', 'strategy']
                 }
             ]
@@ -1784,10 +1792,10 @@ export const SUIT_PROGRESSION_PASSAGES = {
             passages: [
                 {
                     source: 'Tableu Tarot Canon',
-                    archetypalText:
-                    'Late Swords offers reflection on mental pressure and responses to it. Let the actual drawn cards determine which roles are relevant; the stage alone cannot establish a crisis, an ending or relief. Consider what information, boundaries or support would help with the question you raised.',
-                    text:
+                    ...minorPassageText(
                         'Late Swords offers reflection on mental pressure and responses to it. Let the actual drawn cards determine which roles are relevant; the stage alone cannot establish a crisis, an ending or relief. Consider what information, boundaries or support would help with the question you raised.',
+                        suitStageBoundary
+                    ),
                     tags: ['anxiety', 'release', 'support']
                 }
             ]
@@ -1800,10 +1808,10 @@ export const SUIT_PROGRESSION_PASSAGES = {
             passages: [
                 {
                     source: 'Tableu Tarot Canon',
-                    archetypalText:
-                    'Early Pentacles is the seed of tangible change: skill-building, budgeting, and steady practice. Small consistent steps matter more than big gestures.',
-                    text:
-                        'Early Pentacles is the seed of tangible change: skill-building, budgeting, and steady practice. Small consistent steps matter more than big gestures.',
+                    ...minorPassageText(
+                        'The early Pentacles can invite attention to the practical side of a beginning. A little practice, a realistic budget or time to learn might give an idea firmer ground.',
+                        suitStageBoundary
+                    ),
                     tags: ['foundation', 'practice', 'resources']
                 }
             ]
@@ -1813,10 +1821,10 @@ export const SUIT_PROGRESSION_PASSAGES = {
             passages: [
                 {
                     source: 'Tableu Tarot Canon',
-                    archetypalText:
-                    'Mid Pentacles offers a lens on stewardship of time, money, attention and other resources. Consider what you have, which demands matter and whether planning or appropriate support could help. Sharing or thinking long-term does not guarantee relief from pressure.',
-                    text:
+                    ...minorPassageText(
                         'Mid Pentacles offers a lens on stewardship of time, money, attention and other resources. Consider what you have, which demands matter and whether planning or appropriate support could help. Sharing or thinking long-term does not guarantee relief from pressure.',
+                        suitStageBoundary
+                    ),
                     tags: ['stewardship', 'planning', 'patience']
                 }
             ]
@@ -1826,10 +1834,10 @@ export const SUIT_PROGRESSION_PASSAGES = {
             passages: [
                 {
                     source: 'Tableu Tarot Canon',
-                    archetypalText:
-                    'Late Pentacles is durable security: craft, independence, and legacy. Build what lasts by tending details and honoring sustainable rhythms.',
-                    text:
-                        'Late Pentacles is durable security: craft, independence, and legacy. Build what lasts by tending details and honoring sustainable rhythms.',
+                    ...minorPassageText(
+                        'The later Pentacles can raise questions about craft, independence and what you want to sustain. The draw may help you notice which resources you can rely on and which need care.',
+                        suitStageBoundary
+                    ),
                     tags: ['stability', 'legacy', 'craft']
                 }
             ]
@@ -1850,10 +1858,10 @@ export const COURT_LINEAGE_PASSAGES = {
                 {
                     source: 'Tableu Tarot Canon',
                     context: 'general',
-                    archetypalText:
-                    'Two Wands court figures can invite a dialogue about creative approaches. Consider how the actual drawn roles might cooperate or differ, and what that suggests for a choice you face. These figures do not establish the presence of allies or a complete creative team.',
-                    text:
+                    ...minorPassageText(
                         'Two Wands court figures can invite a dialogue about creative approaches. Consider how the actual drawn roles might cooperate or differ, and what that suggests for a choice you face. These figures do not establish the presence of allies or a complete creative team.',
+                        courtBoundary
+                    ),
                     tags: ['wands', 'courts', 'collaboration', 'roles', 'fire']
                 }
             ]
@@ -1865,10 +1873,10 @@ export const COURT_LINEAGE_PASSAGES = {
                 {
                     source: 'Tableu Tarot Canon',
                     context: 'general',
-                    archetypalText:
-                    'A group of Wands court figures can invite reflection on creative direction and responsibility. Explore the contributions of the drawn roles without filling in a missing rank or assuming that a team is active in your life. Shared standards or a clearer aim may be useful options if they fit your question.',
-                    text:
+                    ...minorPassageText(
                         'A group of Wands court figures can invite reflection on creative direction and responsibility. Explore the contributions of the drawn roles without filling in a missing rank or assuming that a team is active in your life. Shared standards or a clearer aim may be useful options if they fit your question.',
+                        courtBoundary
+                    ),
                     tags: ['wands', 'courts', 'leadership', 'mission', 'fire']
                 }
             ]
@@ -1882,10 +1890,10 @@ export const COURT_LINEAGE_PASSAGES = {
                 {
                     source: 'Tableu Tarot Canon',
                     context: 'general',
-                    archetypalText:
-                    'Multiple Cups courts suggest feelings are organizing into relationship. With an alliance (two courts), practice emotional honesty and attunement: listen, name the need, and respond with care without losing boundaries. Empathy becomes strength when it stays grounded.',
-                    text:
-                        'Multiple Cups courts suggest feelings are organizing into relationship. With an alliance (two courts), practice emotional honesty and attunement: listen, name the need, and respond with care without losing boundaries. Empathy becomes strength when it stays grounded.',
+                    ...minorPassageText(
+                        'Two Cups court figures can suggest different ways of responding with care. One drawn role might help you notice a need, while the other might help you decide how much you can offer.',
+                        courtBoundary
+                    ),
                     tags: ['cups', 'courts', 'empathy', 'relationship', 'boundaries']
                 }
             ]
@@ -1897,10 +1905,10 @@ export const COURT_LINEAGE_PASSAGES = {
                 {
                     source: 'Tableu Tarot Canon',
                     context: 'general',
-                    archetypalText:
-                    'A group of Cups court figures can offer different approaches to emotional understanding and care. Explore only the drawn roles and how they might relate to your question. Their presence does not establish a complete emotional spectrum, a family situation or a need for reconciliation.',
-                    text:
+                    ...minorPassageText(
                         'A group of Cups court figures can offer different approaches to emotional understanding and care. Explore only the drawn roles and how they might relate to your question. Their presence does not establish a complete emotional spectrum, a family situation or a need for reconciliation.',
+                        courtBoundary
+                    ),
                     tags: ['cups', 'courts', 'community', 'healing', 'truth']
                 }
             ]
@@ -1914,10 +1922,10 @@ export const COURT_LINEAGE_PASSAGES = {
                 {
                     source: 'Tableu Tarot Canon',
                     context: 'general',
-                    archetypalText:
-                    'Multiple Swords courts suggest a strategic conversation. With an alliance (two courts), get precise: define terms, write it down, ask direct questions, and avoid assumptions. Clarity is kindness when it is paired with respect.',
-                    text:
-                        'Multiple Swords courts suggest a strategic conversation. With an alliance (two courts), get precise: define terms, write it down, ask direct questions, and avoid assumptions. Clarity is kindness when it is paired with respect.',
+                    ...minorPassageText(
+                        'Two Swords court figures can invite a comparison of approaches to a difficult question. One might help you ask for evidence, another to express a boundary or hear a different view.',
+                        courtBoundary
+                    ),
                     tags: ['swords', 'courts', 'strategy', 'communication', 'clarity']
                 }
             ]
@@ -1929,10 +1937,10 @@ export const COURT_LINEAGE_PASSAGES = {
                 {
                     source: 'Tableu Tarot Canon',
                     context: 'general',
-                    archetypalText:
-                    'A council of Swords courts indicates a complex decision that benefits from governance: debate, evidence, and clear leadership. Separate facts from fear, make a plan, and commit to one coherent story so your mind becomes a tool instead of a courtroom.',
-                    text:
-                        'A council of Swords courts indicates a complex decision that benefits from governance: debate, evidence, and clear leadership. Separate facts from fear, make a plan, and commit to one coherent story so your mind becomes a tool instead of a courtroom.',
+                    ...minorPassageText(
+                        'A group of Swords court figures can offer several ways to examine a question. Consider which drawn role helps you gather information, challenge an assumption or reach a judgment.',
+                        courtBoundary
+                    ),
                     tags: ['swords', 'courts', 'decision', 'evidence', 'governance']
                 }
             ]
@@ -1946,10 +1954,10 @@ export const COURT_LINEAGE_PASSAGES = {
                 {
                     source: 'Tableu Tarot Canon',
                     context: 'general',
-                    archetypalText:
-                    'Two Pentacles court figures can invite reflection on practical approaches to resources, skills and reliable commitments. Consider what each drawn figure contributes and what support, if any, you might seek. Neither available help nor future security is established by the cards.',
-                    text:
+                    ...minorPassageText(
                         'Two Pentacles court figures can invite reflection on practical approaches to resources, skills and reliable commitments. Consider what each drawn figure contributes and what support, if any, you might seek. Neither available help nor future security is established by the cards.',
+                        courtBoundary
+                    ),
                     tags: ['pentacles', 'courts', 'resources', 'stewardship', 'stability']
                 }
             ]
@@ -1961,10 +1969,10 @@ export const COURT_LINEAGE_PASSAGES = {
                 {
                     source: 'Tableu Tarot Canon',
                     context: 'general',
-                    archetypalText:
-                    'A council of Pentacles courts points to systems thinking: build what lasts. Organize resources, formalize roles, and invest in the long term—health, craft, savings, and community infrastructure. Legacy is built through patient attention.',
-                    text:
-                        'A council of Pentacles courts points to systems thinking: build what lasts. Organize resources, formalize roles, and invest in the long term—health, craft, savings, and community infrastructure. Legacy is built through patient attention.',
+                    ...minorPassageText(
+                        'A group of Pentacles court figures can invite reflection on how practical work is sustained. The drawn roles may help you consider what needs tending now and what can wait.',
+                        courtBoundary
+                    ),
                     tags: ['pentacles', 'courts', 'systems', 'legacy', 'patience']
                 }
             ]

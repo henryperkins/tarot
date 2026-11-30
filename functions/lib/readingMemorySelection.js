@@ -196,7 +196,9 @@ const SUBJECT = String.raw`(?:[Ii]|[Mm]y\s+(?:${RELATIONS})(?:\s+[\p{Lu}][\p{L}'
 const AGE_CLAUSE = new RegExp(String.raw`^${SUBJECT}(?:'s|'m)?\s*(?:(?:am|is|are|was|were|will\s+be|will)\s+)?(?:a\s+)?(?:(?:turn(?:s|ing)?|aged?|almost|about\s+to\s+turn)\s+)?\d{1,3}(?:\s*(?:years?\s+old|[-–]year[-–]old|y\s*\/\s*o))?(?:\s+(?:reader|${AGE_REFERENCE}))?$`, 'u');
 const BIRTHDAY_CLAUSE = new RegExp(String.raw`^(?:[Mm]y|${SUBJECT}(?:'s)?)\s+birthday(?:\s+is\s+approaching)?$`, 'u');
 const STYLE = /^(?:(?:i\s+)?prefer|prefers)\s+(?:(?:concise|brief|gentle|blunt|balanced|practical|direct|detailed|short|clear|simple|warm)\s+)*(?:advice|language|words|style|responses|readings|explanations|guidance)$/i;
-const FOOD_PREFERENCE = /^(?:i\s+(?:prefer|dislike)|prefers|dislikes)\s+(?:(?:vegetarian|vegan|simple|fresh|spicy)\s+)*(?:food|meals|shellfish|vegetables)$/i;
+const FOOD_PREFERENCE = /^(?:i\s+(?:prefer|dislike)|prefers|dislikes)\s+(?:(?:vegetarian|vegan|simple|fresh|spicy)\s+)*(food|meals|shellfish|vegetables)$/i;
+const MEAL_TOPIC = /\b(?:foods?|meals?)\b/i;
+const FOOD_TOPICS = { food: MEAL_TOPIC, meals: MEAL_TOPIC, shellfish: /\bshellfish\b/i, vegetables: /\bvegetables?\b/i };
 // Reading admission only. This does not change saving or manual memory controls,
 // and containsSensitiveContent remains a limited identifier/instruction detector.
 const RESTRICTED_HEALTH = /\b(?:allerg(?:y|ies|ic)|anaphylaxis|diagnos(?:is|ed)|medicat(?:ion|ions|ed)|medical(?:ly)?|treatment|prescription)\b/i;
@@ -435,7 +437,8 @@ export function selectMemoriesForReading(candidates, { sources = [], contextSele
   const vetoSources = [...current, ...allCurrent];
   const signature = JSON.stringify([current.map(field => [field.id, field.text]), allCurrent.map(field => [field.id, field.text]), selection.context, selection.graphRAGContext, sanitizeDisplayName(displayName), userId, personalization, limit, now]);
   if (cached?.signature === signature) return cached.result;
-  const currentTokens = meaningfulTokens(current.map(field => field.text).join(' '));
+  const currentText = current.map(field => field.text).join(' ');
+  const currentTokens = meaningfulTokens(currentText);
   const seenIds = new Set();
   const seenText = new Set();
   const eligible = [];
@@ -458,12 +461,17 @@ export function selectMemoriesForReading(candidates, { sources = [], contextSele
     const clauses = memoryClauses(row.text);
     const style = clauses.length === 1 && STYLE.test(clauses[0]);
     if (conflictsWithCurrentStyle(row.text, personalization)) { exclude('current_preference_conflict'); continue; }
+    // Each food preference needs its own subject in an eligible current span.
+    // A matching adjective, keyword or separate supported clause cannot admit it.
+    const foodSubjects = clauses.map(clause => FOOD_PREFERENCE.exec(clause)?.[1].toLowerCase()).filter(Boolean);
+    if (foodSubjects.some(subject => !FOOD_TOPICS[subject].test(currentText))) { exclude('irrelevant'); continue; }
     // Text must independently establish relevance. Metadata keywords may help
     // ranking only after admission; they cannot smuggle unrelated private facts.
+    const matchesCurrent = token => currentTokens.has(token) || foodSubjects.includes(token);
     const tokens = meaningfulTokens(row.text);
-    const textOverlap = [...tokens].filter(token => currentTokens.has(token)).length;
+    const textOverlap = [...tokens].filter(matchesCurrent).length;
     const keywords = Array.isArray(row.keywords) ? row.keywords.filter(value => typeof value === 'string' && value.trim().length <= 30 && !containsSensitiveContent(value)) : [];
-    const overlap = [...meaningfulTokens([row.text, ...keywords].join(' '))].filter(token => currentTokens.has(token)).length;
+    const overlap = [...meaningfulTokens([row.text, ...keywords].join(' '))].filter(matchesCurrent).length;
     if (compatibility.status !== 'supported' && !textOverlap && !(style && row.category === 'communication')) { exclude('irrelevant'); continue; }
     eligible.push({ row, detailCount: compatibility.status === 'supported' ? Math.max(1, extractPersonalDetailClaims(row.text, { displayName }).claims.length) : 0, overlap, textOverlap, style, recency: Number(row.createdAt ?? (Number(row.created_at || 0) * 1000)) || 0, stable: row.id || textKey });
   }

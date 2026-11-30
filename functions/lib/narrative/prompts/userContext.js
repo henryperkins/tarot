@@ -1,7 +1,7 @@
 import { sanitizeText } from '../../utils.js';
 import { detectPromptInjection } from '../../promptInjectionDetector.js';
 import { sanitizeReadingContext, getReadingContextInputStats } from '../../readingCardContext.js';
-import { CARD_MEANING_MAX_LENGTH, CARD_REFLECTION_MAX_LENGTH, USER_QUESTION_MAX_LENGTH, REFLECTIONS_TEXT_MAX_LENGTH, DECISION_PATH_MAX_LENGTH, MAXIMUM_CARD_COUNT } from '../../../../shared/contracts/readingSchema.js';
+import { CARD_MEANING_MAX_LENGTH, CARD_REFLECTION_MAX_LENGTH, USER_QUESTION_MAX_LENGTH, REFLECTIONS_TEXT_MAX_LENGTH, DECISION_PATH_MAX_LENGTH, MAXIMUM_CARD_COUNT } from '../../../../shared/contracts/readingRequestLimits.js';
 import { createTokenEstimator } from './budgeting.js';
 
 function cleanText(value, cardReflection = false) {

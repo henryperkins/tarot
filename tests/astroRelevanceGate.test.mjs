@@ -56,6 +56,16 @@ describe('shouldIncludeAstroInsights', () => {
     assert.strictEqual(shouldIncludeAstroInsights(cards, themes, question), true);
   });
 
+  it('recognizes qualified astrology signs in an otherwise unanchored reading', () => {
+    const cards = [{ card: 'Two of Cups' }];
+    for (const sign of ['rising sign', 'sun sign', 'star sign', 'moon sign']) {
+      assert.equal(shouldIncludeAstroInsights(cards, {}, `How can I reflect on my ${sign}?`), true, sign);
+    }
+    for (const question of ['Should I sign this agreement?', 'Should I resign from design this season?']) {
+      assert.equal(shouldIncludeAstroInsights(cards, {}, question), false, question);
+    }
+  });
+
   it('returns true during Full Moon even with minimal other signals', () => {
     const cards = [
       { card: 'Three of Pentacles', number: null },

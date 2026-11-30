@@ -1,6 +1,8 @@
 import { prepareReadingContextSources } from './readingContextSources.js';
 import { buildReadingRetrievalQuery } from './readingRetrievalQuery.js';
 import { CONTEXT_KEYWORDS, GRAPH_RAG_CONTEXT_KEYWORDS, GRAPH_RAG_CONTEXT_PRIORITY, countMatches, positiveContextPhrases, contextPhraseMatches } from './readingContextVocabulary.js';
+import { describeReadingQuestion, questionTextForTopicScoring } from './readingQuestionContext.js';
+import { resolveReadingSensitiveContext } from './readingSensitiveContext.js';
 import { normalizeContext } from './narrative/helpers.js';
 import { sanitizeText } from './utils.js';
 import {
@@ -21,11 +23,6 @@ const GRAPH_RAG_SPREAD_DEFAULTS = {
 // focus labels, and section labels all fit within the embedding input boundary.
 // Smaller explicit caller budgets remain supported without shortening defaults.
 const MAX_CONTEXT_TEXT_LENGTH = 8000;
-const GENERIC_QUESTION_CUES = new Set([...CONTEXT_KEYWORDS.decision, 'energy', 'energetic']);
-const QUESTION_TOPIC_KEYWORDS = [...new Set([
-  ...Object.values(CONTEXT_KEYWORDS).flat(),
-  ...Object.values(GRAPH_RAG_CONTEXT_KEYWORDS).flat()
-])].filter(keyword => !GENERIC_QUESTION_CUES.has(keyword));
 
 function sanitizeQuestion(question) {
   return typeof question === 'string' ? question.trim().toLowerCase() : '';
@@ -115,6 +112,7 @@ function leadingContexts(scores) {
  * Legacy contextInputText is lower-fidelity compatibility data, considered only
  * when structured background fields are absent. Never accept this result on wire.
  * @returns {{version: 1, context: string, graphRAGContext: string, source: string,
+ * questionDisposition: string, requestedHelp: string|null,
  * clarifiedBy: string|null, selectedSourceIds: string[], retrievalQuery: string,
  * retrievalContentText: string, queryCoverage: Object[], excludedContexts: Object}}
  */
@@ -143,19 +141,35 @@ export function resolveContextSelection(input = {}, spreadKey, options = {}) {
   // Count distinct phrases across the complete sources, never repeated copies.
   function scores(entries, vocabulary, excluded) {
     return Object.fromEntries(Object.entries(vocabulary).map(([key, keywords]) => {
-      const phrases = new Set(entries.flatMap((entry) => positiveContextPhrases(entry.text, keywords)));
+      const phrases = new Set(entries.flatMap((entry) => positiveContextPhrases(entry.kind === 'question' ? questionTextForTopicScoring(entry.text) : entry.text, keywords)));
       return [key, excluded.includes(key) ? 0 : [...phrases].reduce((sum, phrase) => sum + (phrase.includes(' ') ? 3 : 2), 0)];
     }));
   }
   const question = group('question', sources.filter((entry) => entry.kind === 'question'));
+  const questionText = question.entries.map(entry => entry.text).join(' ');
+  const { questionDisposition, requestedHelp } = describeReadingQuestion(questionText);
+  // "Should I" is common to every topic. An explicit choice can supply a
+  // lens of its own when there is no concrete subject such as a job offer.
+  const hasQuestionTopic = Object.entries(question.reading).some(([key, score]) => key !== 'decision' && score > 0)
+    || Object.values(question.graph).some(score => score > 0);
+  const choiceOnly = !hasQuestionTopic && !excludedContexts.reading.includes('decision')
+    && (requestedHelp === 'comparison' || positiveContextPhrases(questionText, [
+      'decision', 'deciding', 'dilemma', 'crossroads'
+    ]).length > 0);
+  question.reading.decision = choiceOnly ? 1 : 0;
   const notes = group('reflections', sources.filter((entry) => ['reflection', 'cardReflection'].includes(entry.kind)));
   const paths = group('decisionPaths', sources.filter((entry) => entry.kind === 'decisionPath'));
   const focus = group('focusAreas', sources.filter((entry) => entry.kind === 'savedFocus'));
   const hasEvidence = (entry) => [...Object.values(entry.reading), ...Object.values(entry.graph)].some((score) => score > 0);
-  const specificQuestion = question.entries.some((entry) => positiveContextPhrases(entry.text, QUESTION_TOPIC_KEYWORDS).length > 0);
-  const selected = (specificQuestion && hasEvidence(question) ? question : null)
-    || [notes, paths, focus].find(hasEvidence);
   const normalizedSpread = typeof spreadKey === 'string' ? spreadKey.toLowerCase() : '';
+  const readingDefault = SPREAD_CONTEXT_DEFAULTS[normalizedSpread];
+  const graphDefault = GRAPH_RAG_SPREAD_DEFAULTS[normalizedSpread];
+  const allowedReadingDefault = excludedContexts.reading.includes(readingDefault) ? null : readingDefault;
+  const allowedGraphDefault = excludedContexts.graph.includes(graphDefault) ? null : graphDefault;
+  const spreadDefault = allowedReadingDefault || allowedGraphDefault;
+  const selected = (questionDisposition === 'specific' ? question : null)
+    || [notes, paths, focus].find(hasEvidence)
+    || (choiceOnly && !spreadDefault ? question : null);
   let clarifiedBy = null;
   const contributors = new Set();
   const pick = (taxonomy, priority) => {
@@ -166,7 +180,11 @@ export function resolveContextSelection(input = {}, spreadKey, options = {}) {
         if (narrowed.length && narrowed.length < candidates.length) {
           candidates = narrowed;
           clarifiedBy = background.source;
-          background.entries.forEach(entry => contributors.add(entry));
+          const vocabulary = taxonomy === 'reading' ? CONTEXT_KEYWORDS : GRAPH_RAG_CONTEXT_KEYWORDS;
+          const decidingWords = narrowed.flatMap(key => vocabulary[key]);
+          for (const entry of background.entries) {
+            if (positiveContextPhrases(entry.text, decidingWords).length) contributors.add(entry);
+          }
         }
       }
     }
@@ -174,19 +192,24 @@ export function resolveContextSelection(input = {}, spreadKey, options = {}) {
   };
   const result = {
     version: 1,
+    questionDisposition,
+    requestedHelp,
     excludedContexts,
-    context: selected
-      ? normalizeContext(pick('reading', ['decision', 'wellbeing', 'love', 'career', 'self', 'spiritual']), options)
-      : inferContext('', spreadKey, options),
-    graphRAGContext: selected ? pick('graph', GRAPH_RAG_CONTEXT_PRIORITY) : inferGraphRAGContext('', spreadKey),
-    source: selected?.source || (SPREAD_CONTEXT_DEFAULTS[normalizedSpread] || GRAPH_RAG_SPREAD_DEFAULTS[normalizedSpread] ? 'spread' : 'none'),
+    context: normalizeContext(selected
+      ? pick('reading', ['decision', 'wellbeing', 'love', 'career', 'self', 'spiritual'])
+      : allowedReadingDefault || 'general', options),
+    graphRAGContext: selected ? pick('graph', GRAPH_RAG_CONTEXT_PRIORITY) : allowedGraphDefault || 'general',
+    source: selected?.source || (spreadDefault ? 'spread' : 'none'),
     clarifiedBy,
     selectedSourceIds: []
   };
-  result.selectedSourceIds = [...new Set([...(selected?.entries || []), ...contributors])].filter((entry) => positiveContextPhrases(entry.text,
+  result.selectedSourceIds = [...new Set([...(selected?.entries || []), ...contributors])].filter((entry) => (selected === question && entry.kind === 'question') || positiveContextPhrases(entry.text,
     [...(CONTEXT_KEYWORDS[result.context] || []), ...(GRAPH_RAG_CONTEXT_KEYWORDS[result.graphRAGContext] || [])]).length > 0).map((entry) => entry.id);
+  // Legacy aggregates can contain saved focus labels under a reflection ID.
+  // Only separately supplied reader fields can establish sensitive eligibility.
+  const sensitiveContext = resolveReadingSensitiveContext({ sources: hasStructured ? sources : question.entries, contextSelection: result });
   const query = buildReadingRetrievalQuery(sources, result, options);
-  return { ...result, retrievalQuery: query.text, retrievalContentText: query.contentText, queryCoverage: query.coverage };
+  return { ...result, sensitiveContext, retrievalQuery: query.text, retrievalContentText: query.contentText, queryCoverage: query.coverage };
 }
 
 export function inferContext(userQuestion, spreadKey, options = {}) {

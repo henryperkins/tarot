@@ -56,10 +56,30 @@ const FALLBACK_THEMES = {
 // Forecast Timeframe Detection
 // ============================================================================
 
+const FORECAST_UNIT_DAYS = { day: 1, week: 7, month: 30, season: 90, quarter: 90 };
+const FORECAST_WORD_COUNTS = { a: 1, an: 1, one: 1, two: 2, three: 3, few: 3, 'a few': 3, several: 3 };
+const FORECAST_START = [
+  /(?:next|coming|upcoming)(?:\s+(?<relative>\d+|one|two|three|few|several))?/u.source,
+  /(?:in|within)\s+(?<duration>\d+|an?|one|two|three|a few|several)/u.source,
+  /(?<current>this)/u.source
+].join('|');
+const FORECAST_INTERVAL = new RegExp(
+  `\\b(?:(?:${FORECAST_START})\\s+(?<unit>(?:${Object.keys(FORECAST_UNIT_DAYS).join('|')})s?)\\b(?!\\s+(?:ago|of|so far|to date)\\b)|(?<ahead>week|month|season|quarter)\\s+ahead\\b(?!\\s+of\\b))`, 'gu'
+);
+
+const QUESTION_START = /^(?:(?:and|but|so|then) )?(?:how|what|which|when|where|why|who|can|could|should|will|might|would|do|does|did|is|are|am|was|were|has|have|had)\b/u;
+const PARTICIPLE = /(?:\w+ed|been|done|gone|made|seen|shown|taken|felt|known|meant|written|brought|said|thought)\b/u.source;
+const PAST_EVENT = new RegExp(String.raw`\b(?:did|was|were|happened|went|learnt|learned|taught|so far|to date|earlier this|looking back|(?:have|has|had)\s+(?:(?:\w+ly|already|just)\s+)*${PARTICIPLE})\b`, 'u');
+const PERFECT_QUESTION = new RegExp(String.raw`^(?:what|how|where|why|which|who|when)\s+(?:has|have|had)\b.*\b${PARTICIPLE}`, 'u');
+// In "what changed this week?" the question word itself is the subject.
+// Requiring an object or time phrase keeps "what unexpected opportunities" prospective.
+const SIMPLE_PAST_QUESTION = new RegExp(String.raw`^(?:what|who)\s+(?:${PARTICIPLE}|came|fell|took|gave|led|left|got|won|lost|found|broke|wrote|grew|became)\s+(?:this|the|during|for|from|in|into|to|at|on|out|up|apart|me|us|my|our|you|your|it|them)\b`, 'u');
+const STANDALONE_PERIOD = /^(?:(?:for|during|in|over) )?(?:this (?:day|week|month|season|quarter)|(?:the )?(?:week|month|season|quarter) ahead)\??$/u;
+
 /**
  * Detect if user question asks about a future timeframe.
  *
- * Returns the number of forecast days to fetch based on temporal keywords:
+ * Returns the number of forecast days to fetch for an upcoming interval:
  * - Season-level: 90 days
  * - Month-level: 30 days
  * - Week-level: 14 days
@@ -68,27 +88,34 @@ const FALLBACK_THEMES = {
  * @returns {number|null} Number of forecast days or null
  */
 export function detectForecastTimeframe(userQuestion) {
-  if (!userQuestion) return null;
-  const q = userQuestion.toLowerCase();
-
-  // Season-level (90 days)
-  if (q.includes('season') || q.includes('next few months') ||
-    q.includes('coming months') || q.includes('quarter')) {
-    return 90;
+  if (typeof userQuestion !== 'string') return null;
+  let horizon = 0;
+  for (const [sentence] of userQuestion.toLowerCase().matchAll(/[^.!?;\n]+\??/gu)) {
+    // A coach question can ask about the past and then about the week ahead.
+    // Test the clause containing each interval, including text after the interval.
+    const clauses = sentence.trim().split(/,\s*|\s+(?:and|but)\s+(?=(?:how|what|which|when|where|why|who)\b)/u)
+      .map(clause => clause.replace(/^(?:i was|we were) (?:just )?wondering\s+/u, ''));
+    const firstAsk = clauses.findIndex(clause => QUESTION_START.test(clause));
+    for (const [index, clause] of clauses.entries()) {
+      // A leading interval ("This week, what ...?") belongs to the question.
+      // A separate statement ("I lost my job this week, what ...?") does not.
+      const standalone = STANDALONE_PERIOD.test(clause);
+      const request = (standalone ? clauses[index === 0 ? firstAsk : index - 1] : clause) || clause;
+      const isQuestion = firstAsk < 0 ? sentence.endsWith('?') : index >= firstAsk || standalone;
+      const currentOutlook = isQuestion && !PAST_EVENT.test(request) && !PERFECT_QUESTION.test(request) && !SIMPLE_PAST_QUESTION.test(request);
+      for (const { groups } of clause.matchAll(FORECAST_INTERVAL)) {
+        if ((groups.current || groups.ahead) && !currentOutlook) continue;
+        const unit = groups.unit || groups.ahead;
+        const amount = groups.relative || groups.duration;
+        const singular = unit.replace(/s$/u, '');
+        const impliedCount = singular === unit ? 1 : 3;
+        const count = amount ? FORECAST_WORD_COUNTS[amount] ?? Number(amount) : impliedCount;
+        const days = count * FORECAST_UNIT_DAYS[singular];
+        if (days) horizon = Math.max(horizon, days <= 14 ? 14 : days <= 30 ? 30 : 90);
+      }
+    }
   }
-
-  // Month-level (30 days)
-  if (q.includes('month') || q.includes('30 days') ||
-    q.includes('next weeks') || q.includes('coming weeks')) {
-    return 30;
-  }
-
-  // Week-level (14 days)
-  if (q.includes('week') || q.includes('next few days')) {
-    return 14;
-  }
-
-  return null;
+  return horizon || null;
 }
 
 // ============================================================================
@@ -438,6 +465,8 @@ async function performSpreadAnalysisInner(
           userQuery: graphQuery,
           keywordQuery: selection.retrievalContentText,
           questionContext,
+          sensitiveContext: selection.sensitiveContext,
+          narrativeHighlights: themes.knowledgeGraph.narrativeHighlights,
           minRelevanceScore: 0.3,
           enableDeduplication: true,
           enableSemanticScoring: requestedSemanticScoring,
@@ -475,6 +504,7 @@ async function performSpreadAnalysisInner(
 
         const formattedBlock = graphRAG.formatPassagesForPrompt(passages, {
           deckStyle: options.deckStyle || 'rws-1909',
+          sensitiveContext: selection.sensitiveContext,
           includeSource: true,
           markdown: true
         });

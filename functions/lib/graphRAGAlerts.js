@@ -26,7 +26,7 @@ export function collectGraphRAGAlerts(promptMeta = {}) {
         (typeof graphMeta.passagesRetrieved === 'number' ? graphMeta.passagesRetrieved : 0);
     const visibleInOutput = graphMeta.debugVisibleInOutput === true || graphMeta.visibleInOutput === true;
 
-    if (graphMeta.includedInPrompt === false && passagesProvided > 0 && !visibleInOutput) {
+    if (graphMeta.includedInPrompt === false && passagesProvided > (graphMeta.inapplicablePassageCount || 0) && !visibleInOutput) {
         alerts.push('GraphRAG passages were retrieved but omitted from prompt');
     }
 
@@ -39,7 +39,11 @@ export function collectGraphRAGAlerts(promptMeta = {}) {
     const semanticRequested = graphMeta.semanticScoringRequested === true;
     if (semanticRequested && graphMeta.semanticScoringFallback) {
         const reason = graphMeta.semanticScoringFallbackReason;
-        alerts.push(`GraphRAG semantic scoring fell back to keyword ranking${reason ? ` (${reason})` : ''}`);
+        if (reason === 'embeddings-not-configured') {
+            alerts.push('GraphRAG semantic scoring unavailable: embeddings are not configured');
+        } else if (graphMeta.semanticScoringAttempted === true) {
+            alerts.push(`GraphRAG semantic scoring fell back to keyword ranking${reason ? ` (${reason})` : ''}`);
+        }
     }
 
     return alerts;

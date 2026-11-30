@@ -195,6 +195,95 @@ test('a budget unable to fit one Unicode scalar reports the source as omitted', 
   assert.equal(result.coverage[0].includedLength, 0);
 });
 
+test('uncategorized questions admit related notes and scheduling constraints without promoting unrelated card notes', () => {
+  const input = {
+    userQuestion: 'What simple step could help me prepare for my violin audition?',
+    focusAreas: ['Romance'],
+    reflectionsText: 'I can only do evenings and weekends. My relationship needs attention.',
+    cardsInfo: [{ userReflection: 'My violin practice is going well.' }, { userReflection: 'I prepare simple meals on weekends.' }]
+  };
+  const sources = sourceModule.prepareReadingContextSources(input);
+  const selection = resolveContextSelection({ sources }, 'single');
+  assert.match(selection.retrievalQuery, /card-0: My violin practice/);
+  assert.match(selection.retrievalContentText, /evenings and weekends/);
+  assert.doesNotMatch(selection.retrievalQuery, /relationship|meals|Romance/);
+  assert.equal(selection.queryCoverage.find(entry => entry.id === 'card-1').reason, 'unrelated_to_current_topic');
+  assert.equal(sources.find(entry => entry.id === 'card-1').text, input.cardsInfo[1].userReflection);
+
+  for (const userQuestion of ['What simple meals should I prepare?', 'What simple meals can I prepare?']) {
+    const selected = resolveContextSelection({ userQuestion, focusAreas: ['Romance'] }, 'threeCard');
+    assert.equal(selected.retrievalContentText, userQuestion);
+  }
+});
+
+test('uncategorized subject matching retains English, Spanish and Japanese subjects in general and per-card notes', () => {
+  for (const [userQuestion, related, unrelated, normalizedReflection = related] of [
+    ['How should I prepare for auditions?', 'My audition is on Tuesday.', 'I have simple meals before performances.'],
+    ['How should I prepare for my audition?', 'Auditions are on Tuesday.', 'The auditorium opens on Tuesday.'],
+    ['My audition is not today. How can I prepare?', 'My audition is on Tuesday.', 'I am not interested in meals.'],
+    ['¿Cómo podemos prepararnos para una audición de violín?', 'Mi violín necesita cuerdas.', 'Una sopa para la cena.', 'Mi violin necesita cuerdas.'],
+    ['オーディションの準備をどうすればいいですか？', 'オーディションに向けて毎日練習します。', '夕食をどう準備すればいいですか？']
+  ]) {
+    for (const [reflectionsText, userReflection] of [[related, unrelated], [unrelated, related]]) {
+      const selected = resolveContextSelection({ userQuestion, reflectionsText, cardsInfo: [{ userReflection }] }, 'single');
+      assert.equal(selected.source, 'question');
+      const relatedId = userReflection === related ? 'card-0' : 'reflections';
+      assert.ok(selected.queryCoverage.find(entry => entry.id === relatedId).included, userQuestion);
+      assert.ok(selected.retrievalContentText.includes(relatedId === 'card-0' ? related : normalizedReflection), userQuestion);
+      assert.ok(!selected.retrievalContentText.includes(unrelated), userQuestion);
+    }
+  }
+});
+
+test('an excluded Spanish topic leaves the affirmative clause available to retrieval and memory selection', () => {
+  for (const contrast of ['pero', 'sino', 'en cambio']) {
+    const userQuestion = 'No quiero hablar de una entrevista de trabajo, ' + contrast + ' quiero preparar mi audición de violín.';
+    const sources = sourceModule.prepareReadingContextSources({ userQuestion });
+    const selection = resolveContextSelection({ sources }, 'single');
+    assert.equal(selection.context, 'general');
+    assert.match(selection.retrievalContentText, /audicion de violin/);
+    assert.doesNotMatch(selection.retrievalContentText, /entrevista|trabajo/);
+    const [question] = queryModule.projectReadingContextSpans(sources, selection);
+    assert.equal(question.spans.length, 1);
+    const [span] = question.spans;
+    assert.equal(question.source.text.slice(span.start, span.end), selection.retrievalContentText);
+  }
+});
+
+test('current constraints can reach an uncategorized query without word overlap or authority over saved memories', () => {
+  const fields = {
+    userQuestion: 'Violin audition?',
+    reflectionsText: 'I only have ten minutes each evening.',
+    cardsInfo: [
+      { userReflection: 'They asked for two contrasting pieces.' },
+      { userReflection: 'The deadline is Friday.' },
+      { userReflection: 'I prefer simple meals.' }
+    ]
+  };
+  const sources = sourceModule.prepareReadingContextSources(fields);
+  const selected = resolveContextSelection({ sources });
+  for (const note of [fields.reflectionsText, fields.cardsInfo[0].userReflection, fields.cardsInfo[1].userReflection]) {
+    assert.ok(selected.retrievalContentText.includes(note), note);
+  }
+  assert.doesNotMatch(selected.retrievalQuery, /simple meals/);
+  const eligibleForMemory = queryModule.projectReadingContextSpans(sources, selected);
+  assert.deepEqual(eligibleForMemory.filter(entry => entry.spans.length).map(entry => entry.source.id), ['question']);
+});
+
+test('folding an accented subject keeps its offset in the original card reflection', () => {
+  const userReflection = 'Detrás de la cafetería, mi violín necesita cuerdas.'.normalize('NFD');
+  const sources = sourceModule.prepareReadingContextSources({
+    userQuestion: '¿Cómo preparar mi audición de violín?', cardsInfo: [{ userReflection }]
+  });
+  const selection = resolveContextSelection({ sources }, 'single');
+  const card = queryModule.projectReadingContextSpans(sources, selection).find(entry => entry.source.id === 'card-0');
+  const [span] = card.spans;
+  assert.ok(span);
+  assert.equal(span.text, card.source.text);
+  assert.match(span.text.normalize('NFC'), /violín necesita/);
+  assert.equal(span.subjectOffset, span.text.indexOf('viol'));
+});
+
 test('projects current spans independently and keeps mixed clauses explicitly identified', () => {
   const sources = sourceModule.prepareReadingContextSources({ userQuestion: 'How can I prepare for my job interview?', reflectionsText: 'My job interview is tomorrow. My wedding and marriage plans concern my partner.', cardsInfo: [{ userReflection: 'My partner and I cannot afford a job change.' }] });
   const selected = resolveContextSelection({ sources }, 'single');

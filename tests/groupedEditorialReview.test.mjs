@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as editorial from '../scripts/evaluation/buildCanonProjectionReview.js';
+import { MINOR_ARCANA } from '../src/data/minorArcana.js';
 
 const rows = () => editorial.buildReadingPipelineEditorialReview().rows;
 function grouped(input = rows(), verdicts = []) {
@@ -38,6 +39,21 @@ test('review includes retrieved Minor and court membership variants in the exist
   const bad = structuredClone(source);
   bad.find(row => row.reviewId === missingKnight.reviewId).suppliedText += ' Knight of Cups: idealism and romantic expression.';
   assert.ok(grouped(bad).mechanical.issues.some(issue => issue.code === 'absent_court_role'));
+});
+
+test('complete references are independently checked for conditional language, orientations and scope', () => {
+  const all = rows();
+  const stage = all.find(row => row.kind === 'referenceMinor' && row.patternId === 'Wands:beginning:1-2-3');
+  const court = all.find(row => row.kind === 'referenceCourt' && row.patternId === 'Cups:court:Queen-King');
+  stage.suppliedText = 'Start small and move fast.';
+  court.suppliedText = 'Your feelings are organizing into relationship.';
+  const { issues } = grouped([stage, court]).mechanical;
+  for (const row of [stage, court]) {
+    const codes = issues.filter(issue => issue.rowId === row.reviewId).map(issue => issue.code);
+    assert.ok(codes.includes('missing_conditional_theme'));
+    assert.ok(codes.includes('missing_orientation_boundary'));
+    assert.ok(codes.includes(row === stage ? 'missing_order_boundary' : 'missing_court_boundary'));
+  }
 });
 
 test('one pair review contains its direct theme and three deck projections with exact duplicates grouped', () => {
@@ -84,7 +100,9 @@ test('mechanical checks reject duplicate identity and foreign-deck visual anchor
 test('mechanical checks reject missing drawn roles and injected absent Minor roles', () => {
   const source = rows();
   const row = source.find(row => row.kind === 'directMinor' && row.patternId === 'Cups:challenge:4-6-7' && row.deckStyle === 'rws-1909');
-  row.suppliedText = row.suppliedText.replace('Sweet memory', 'Mourning what is lost');
+  const reversed = MINOR_ARCANA.find(card => card.name === 'Six of Cups').reversed;
+  assert.ok(row.suppliedText.includes(reversed));
+  row.suppliedText = row.suppliedText.replace(reversed, 'Mourning what is lost');
   const codes = grouped(source).mechanical.issues.filter(issue => issue.rowId === row.reviewId).map(issue => issue.code);
   assert.ok(codes.includes('missing_drawn_role'));
   assert.ok(codes.includes('absent_member_role'));

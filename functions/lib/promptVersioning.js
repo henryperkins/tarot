@@ -14,13 +14,42 @@
  * - PATCH: Bug fixes, minor tweaks
  */
 
-export const READING_PROMPT_VERSION = '1.6.14';
+export const READING_PROMPT_VERSION = '1.7.1';
 
 /**
  * Version history for documentation and debugging.
  * Add entry when incrementing version.
  */
 export const VERSION_HISTORY = [
+  {
+    version: '1.7.1',
+    date: '2026-11-29',
+    notes: 'Restore open-question context, current-period forecasts and qualified Minor Arcana references.',
+    changes: [
+      'Let open questions use reflections, saved focus and spread defaults, and give explicit choices a decision lens when no subject supplies one.',
+      'Recognize upcoming periods in present-tense questions and read complete suit stages and courts through the drawn positions and orientations.'
+    ]
+  },
+  {
+    version: '1.7.0',
+    date: '2026-11-29',
+    notes: 'Carry the current question and the help the reader requested through each narrative provider.',
+    changes: [
+      'Use current reflections to clarify open questions and preserve the subject of specific questions.',
+      'Select sensitive references and food preferences only when the current reading supports them.',
+      'Recognize qualified sign questions and prospective astrology requests about the current week or month.'
+    ]
+  },
+  {
+    version: '1.6.15',
+    date: '2026-11-24',
+    notes: 'Ground reading prompts in the drawn cards and the current question.',
+    changes: [
+      'Use consistent deck labels and drawn orientations in card imagery and pattern highlights.',
+      'Require current evidence for sensitive references and prospective wording for question-driven forecasts.',
+      'Use authored references for complete groups, filter duplicate or weak matches, and report which passages reach the prompt.'
+    ]
+  },
   {
     version: '1.6.14',
     date: '2026-11-05',

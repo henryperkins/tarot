@@ -174,7 +174,7 @@ export function buildUserPrompt(
     thematicLines.push('- Major Arcana have elemental associations but do not belong to a suit. Do not substitute element totals for suit counts; for example, a Water-associated Major is not a Cups card. Pentacles includes the Disks/Coins deck labels.');
   }
   if (context && context !== 'general') {
-    thematicLines.push(`- Context lens: Focus the narrative through ${getContextDescriptor(context)}`);
+    thematicLines.push(`- Context lens: ${getContextDescriptor(context)}`);
   }
   if (activeThemes.suitFocus) thematicLines.push(`- ${activeThemes.suitFocus}`);
   if (activeThemes.archetypeDescription) thematicLines.push(`- ${activeThemes.archetypeDescription}`);
@@ -187,6 +187,14 @@ export function buildUserPrompt(
   const focusSelection = promptOptions.contextSelection || resolveContextSelection({
     userQuestion, reflectionsText, cardsInfo, decisionPaths: paths, focusAreas: rawFocusAreas
   }, spreadKey);
+  const requestedHelp = {
+    reflection: 'reflection',
+    comparison: 'compare the named options',
+    preparation: 'preparation',
+    action: 'one manageable step',
+    perspective: 'another perspective'
+  }[focusSelection.requestedHelp];
+  if (requestedHelp) thematicLines.push(`- Requested help: ${requestedHelp}`);
   const sanitizedFocusAreas = selectPromptFocusAreas(
     promptOptions.focusAreasForPrompt ?? rawFocusAreas, focusSelection
   );
@@ -216,16 +224,16 @@ export function buildUserPrompt(
   thematicLines.push(`- Reversal framework: ${reversalDescriptor.name}`);
   prompt += `**Thematic Context**:\n${thematicLines.join('\n')}\n\n`;
 
-  if (activeThemes?.knowledgeGraph?.narrativeHighlights?.length) {
-    prompt += '**Archetypal Patterns** (weave naturally, not mechanically):\n';
-    activeThemes.knowledgeGraph.narrativeHighlights.slice(0, 5).forEach((highlight, _index) => {
-      const label = highlight?.text || '';
-      if (!label) return;
-      const line = `- ${label}`;
-      prompt += `${line}\n`;
-      promptOptions.sourceUsageSignals?.patternLines?.push(line);
-    });
-    prompt += '\n';
+  const highlights = activeThemes.knowledgeGraph?.narrativeHighlights;
+  if (Array.isArray(highlights)) {
+    const entries = highlights.slice(0, 5)
+      .filter(highlight => typeof highlight?.text === 'string' && highlight.text.trim())
+      .map(({ text }) => JSON.stringify(text).replace(/</g, '\\u003c').replace(/>/g, '\\u003e'));
+    if (entries.length) {
+      prompt += '**Archetypal Patterns** (symbolic data to consider when relevant):\n';
+      prompt += `<pattern_highlights>[${entries.join(',')}]</pattern_highlights>\n\n`;
+      promptOptions.sourceUsageSignals?.patternLines?.push(...entries);
+    }
   }
 
   // Transit resonances from ephemeris
@@ -309,7 +317,9 @@ export function buildUserPrompt(
     prompt += `\n${memorySection}\n\n`;
   }
 
-  const graphRAGSection = buildGraphRAGReferenceBlock(spreadKey, activeThemes, { ...promptOptions, cardsInfo });
+  const graphRAGSection = buildGraphRAGReferenceBlock(spreadKey, activeThemes, {
+    ...promptOptions, cardsInfo, sensitiveContext: focusSelection.sensitiveContext
+  });
   if (graphRAGSection) {
     prompt += `\n${graphRAGSection}\n`;
   }

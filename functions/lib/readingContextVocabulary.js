@@ -1,3 +1,7 @@
+// "Carrera" can also mean a race. The complete Spanish job-interview phrase
+// supplies employment evidence in both topic taxonomies.
+const JOB_INTERVIEW_ES = 'entrevista de trabajo';
+
 export const CONTEXT_KEYWORDS = {
   love: [
     'relationship',
@@ -24,6 +28,7 @@ export const CONTEXT_KEYWORDS = {
   career: [
     'career',
     'job',
+    JOB_INTERVIEW_ES,
     'work',
     'working',
     'workplace',
@@ -167,6 +172,7 @@ export const GRAPH_RAG_CONTEXT_KEYWORDS = {
   career: [
     'career',
     'job',
+    JOB_INTERVIEW_ES,
     'work',
     'working',
     'workplace',
@@ -428,6 +434,10 @@ const NOMINAL_TOPIC_EXCLUSION = new RegExp(`\\b(?:${COORDINATED_TOPICS}|${REPEAT
 /** Explicit rejection of a topic, rather than a negative action within it. */
 export function excludedContextRanges(text = '') {
   const ranges = [];
+  for (const match of text.matchAll(/\bno\s+(?:estoy preguntando|pregunto|busco (?:consejo|orientaci[oó]n)|quiero (?:hablar|consejos?))\s+(?:sobre|acerca de|de|por)\s+[^.!?¿¡;\n]*/giu)) {
+    const boundary = match[0].search(/,?\s+(?:pero|sino|en cambio)\b/iu);
+    ranges.push({ start: match.index, end: match.index + (boundary < 0 ? match[0].length : boundary), scope: 'topic' });
+  }
   const pattern = /\b(?:not\s+(?:asking\s+about|about|seeking\s+(?:guidance|advice)\s+(?:on|about))|(?:do\s+not|don['’‘ʼ＇]t)\s+want\s+(?:guidance|advice|a\s+reading)\s+(?:on|about))\b[^.!?。！？;；\n]*/giu;
   for (const match of text.matchAll(pattern)) {
     const boundary = match[0].search(/,?\s+\b(?:but|instead|rather)\b|,\s+I\s+(?:need|want)\b/iu);
