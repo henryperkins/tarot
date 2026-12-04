@@ -151,7 +151,7 @@ for (const hasSnapshot of [false, true]) {
       await expect.poll(() => saved.length).toBe(1);
       expect(saved[0].sourceUsage.userContext.usedInputs).toContain('cardReflections');
       await page.getByRole('button', { name: 'View saved entry', exact: true }).filter({ visible: true }).click();
-      const entry = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'One-Card Insight', exact: true }) });
+      const entry = page.getByRole('article').filter({ has: page.getByRole('heading', { name: olderEntry.question, exact: true }) });
       await entry.locator('button[title="Expand entry"]').click();
       await expect(entry.getByRole('button', { name: 'Ask a follow-up', exact: true })).toBeVisible();
       await entry.getByRole('button', { name: 'Ask a follow-up', exact: true }).click();
@@ -192,11 +192,13 @@ for (const explicit of [false, true]) {
 
 
 test('retained detected patterns are a separate source through reload and journal save', async ({ page }) => {
-  const sourceUsage = buildEnhancedClaudePrompt({ spreadInfo: { key: 'single', name: 'One card' },
+  const { promptMeta } = buildEnhancedClaudePrompt({
+    spreadInfo: { key: 'single', name: 'One card' },
     cardsInfo: [{ card: 'The Sun', number: 19, orientation: 'Upright', position: 'Theme' }],
-    themes: { knowledgeGraph: { narrativeHighlights: [{ text: 'The Sun connects vitality with renewed confidence.' }] } }
-  }).promptMeta.sourceUsage;
-  const fixture = await createNarrativeFixture(page, { sourceUsage });
+    promptBudgetEnv: { GRAPHRAG_ENABLED: 'true' }
+  });
+  expect(promptMeta.sourceUsage.patterns.patternsUsedInPrompt).toBe(1);
+  const fixture = await createNarrativeFixture(page, { sourceUsage: promptMeta.sourceUsage });
   try {
     await startReading(page, fixture);
     for (const reload of [false, true]) {
