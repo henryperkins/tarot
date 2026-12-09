@@ -69,6 +69,10 @@ const usageCases = [
     { status: 'known', inputTokens: 12, outputTokens: 8, totalTokens: 20, cacheReadInputTokens: 4, cacheCreationInputTokens: null, reasoningTokens: 6 }],
   ['nested completion details', { prompt_tokens: 12, completion_tokens: 8, prompt_tokens_details: { cached_tokens: 4 }, completion_tokens_details: { reasoning_tokens: 6 } },
     { status: 'known', inputTokens: 12, outputTokens: 8, totalTokens: 20, cacheReadInputTokens: 4, cacheCreationInputTokens: null, reasoningTokens: 6 }],
+  // OpenAI bills cache writes at 1.25x input on GPT-5.6 and later; record them as cache creation.
+  ['Responses cache writes', { input_tokens: 4196, output_tokens: 1696, total_tokens: 5892,
+    input_tokens_details: { cached_tokens: 0, cache_write_tokens: 4193 }, output_tokens_details: { reasoning_tokens: 898 } },
+  { status: 'known', inputTokens: 4196, outputTokens: 1696, totalTokens: 5892, cacheReadInputTokens: 0, cacheCreationInputTokens: 4193, reasoningTokens: 898 }],
   ['Codex flat details', { input_tokens: 12, output_tokens: 8, cached_input_tokens: 4, reasoning_output_tokens: 6 },
     { status: 'known', inputTokens: 12, outputTokens: 8, totalTokens: 20, cacheReadInputTokens: 4, cacheCreationInputTokens: null, reasoningTokens: 6 }],
   ['subsets without base counts', { cached_input_tokens: 0, reasoning_output_tokens: 6 },

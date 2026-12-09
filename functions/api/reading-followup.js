@@ -1617,6 +1617,8 @@ function createToolRoundTripStream(env, {
       const toolCalls = [];
       const toolCallArgs = new Map();
       let currentCallId = null;
+      // Every output item of the latest completed response, replayed after a tool call.
+      let completedOutput = null;
 
       const processOpenAIChunk = (chunkText, { emitDeltas, isFinal = false }) => {
         if (cancelled) {
@@ -1692,6 +1694,8 @@ function createToolRoundTripStream(env, {
               }
               toolCalls.push({ callId, name: tc.name, arguments: parsedArgs });
             }
+          } else if (dataType === 'response.completed' && Array.isArray(parsed.response?.output)) {
+            completedOutput = parsed.response.output;
           } else if (dataType === 'response.code_interpreter_call_code.delta') {
             const codeDelta = typeof parsed.delta === 'string' ? parsed.delta : '';
             if (codeDelta && emitDeltas && !cancelled) {
@@ -1736,7 +1740,8 @@ function createToolRoundTripStream(env, {
       try {
         openaiStream = await callOpenAIResponsesStream(env, {
           instructions,
-          input: userInput,
+          // The continuation repeats this exact item ahead of the replayed output.
+          input: [{ role: 'user', content: userInput }],
           signal,
           telemetry,
           maxTokens,
@@ -1820,7 +1825,7 @@ function createToolRoundTripStream(env, {
         }
       }
 
-      const conversation = buildToolContinuationConversation(userInput, toolCalls, toolResults, initialText);
+      const conversation = buildToolContinuationConversation(userInput, toolCalls, toolResults, initialText, completedOutput);
       console.log(`[${requestId}] Making continuation request with ${conversation.length} conversation items`);
 
       let continuationStream;
@@ -1828,6 +1833,9 @@ function createToolRoundTripStream(env, {
         continuationStream = await callOpenAIResponsesStreamWithConversation(env, {
           instructions,
           conversation,
+          // Same tools as the first request, so the replayed prefix is unchanged; no further calls.
+          tools,
+          toolChoice: 'none',
           signal,
           telemetry,
           maxTokens,

@@ -21,7 +21,8 @@ export function normalizeInferenceUsage(usage) {
   // Cache and reasoning counts are subsets, not additions to input/output totals.
   const cacheReadInputTokens = countAliases([usage?.cacheReadInputTokens, usage?.cache_read_input_tokens,
     usage?.cached_input_tokens, usage?.input_tokens_details?.cached_tokens, usage?.prompt_tokens_details?.cached_tokens]);
-  const cacheCreationInputTokens = countAliases([usage?.cacheCreationInputTokens, usage?.cache_creation_input_tokens]);
+  const cacheCreationInputTokens = countAliases([usage?.cacheCreationInputTokens, usage?.cache_creation_input_tokens,
+    usage?.input_tokens_details?.cache_write_tokens]);
   const reasoningTokens = countAliases([usage?.reasoningTokens, usage?.reasoning_output_tokens,
     usage?.output_tokens_details?.reasoning_tokens, usage?.completion_tokens_details?.reasoning_tokens]);
   if (sum !== null && (!Number.isSafeInteger(sum) || (suppliedTotal && reportedTotal !== sum))) invalid = true;

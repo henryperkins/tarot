@@ -158,6 +158,23 @@ describe('streaming request payloads', () => {
     });
   }
 
+  for (const continuation of [false, true]) {
+    test(`${continuation ? 'continuation' : 'text'} streams turn off implicit cache writes only where they are billed`, async () => {
+      const sent = [];
+      globalThis.fetch = async (_url, init) => {
+        const body = JSON.parse(init.body);
+        sent.push([body.model, Object.hasOwn(body, 'prompt_cache_options') ? body.prompt_cache_options : 'absent']);
+        return new Response(createMockOpenAIStream([]), { status: 200 });
+      };
+      const call = continuation ? callOpenAIResponsesStreamWithConversation : callOpenAIResponsesStream;
+      for (const model of ['gpt-6.2-sol', 'gpt-5.4']) {
+        await call({ ...baseEnv, OPENAI_MODEL: model },
+          { instructions: 'sys', input: 'hello', conversation: [{ role: 'user', content: 'hello' }] });
+      }
+      assert.deepEqual(sent, [['gpt-6.2-sol', { mode: 'explicit' }], ['gpt-5.4', 'absent']]);
+    });
+  }
+
   test('callOpenAIResponsesStream includes explicit user in request body', async () => {
     let capturedBody = null;
     globalThis.fetch = async (url, init) => {
