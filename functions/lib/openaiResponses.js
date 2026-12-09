@@ -110,6 +110,24 @@ export function ensureOpenAIConfig(env) {
   };
 }
 
+/**
+ * Prompt-cache settings for a model. GPT-5.6 and later cache each request's
+ * input by default (implicit mode) and bill that write at 1.25x the input rate.
+ * Explicit mode with no breakpoints writes nothing; a caller that wants reuse
+ * marks its own breakpoints. Earlier models neither accept the option nor bill
+ * cache writes, so they get none.
+ *
+ * @param {string} model - Model id sent in the request
+ * @returns {{ mode: 'explicit' }|null}
+ */
+export function resolvePromptCacheOptions(model) {
+  const version = /^gpt-(\d+)(?:\.(\d+))?(?![\d.])/i.exec(String(model || '').trim());
+  if (!version) return null;
+  const major = Number(version[1]);
+  const minor = Number(version[2] || 0);
+  return major > 5 || (major === 5 && minor >= 6) ? { mode: 'explicit' } : null;
+}
+
 const VALID_REASONING_EFFORTS = new Set(['none', 'minimal', 'low', 'medium', 'high', 'xhigh']);
 const VALID_VERBOSITY_LEVELS = new Set(['low', 'medium', 'high']);
 
@@ -289,6 +307,11 @@ async function callOpenAIResponsesImpl(env, {
 
   if (resolvedUser) {
     body.user = resolvedUser;
+  }
+
+  const promptCacheOptions = resolvePromptCacheOptions(model);
+  if (promptCacheOptions) {
+    body.prompt_cache_options = promptCacheOptions;
   }
 
   // Debug logging for request metadata (no secrets)

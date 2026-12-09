@@ -24,6 +24,7 @@ import {
   publicOpenAIFailureDetail,
   readOpenAIRequestId,
   resolveOpenAITimeoutMs,
+  resolvePromptCacheOptions,
   resolveResponsesUser
 } from './openaiResponses.js';
 import { createDeadline, streamWithDeadline } from './requestDeadline.js';
@@ -133,6 +134,11 @@ export async function callOpenAIResponsesStream(env, {
   // Add tools if provided
   if (tools && Array.isArray(tools) && tools.length > 0) {
     body.tools = tools;
+  }
+
+  const promptCacheOptions = resolvePromptCacheOptions(model);
+  if (promptCacheOptions) {
+    body.prompt_cache_options = promptCacheOptions;
   }
 
   console.log('[openaiResponsesStream] Starting streaming request', {
@@ -769,8 +775,13 @@ export function transformOpenAIStreamWithTools(openaiStream, { onToolCall = null
  *
  * After a tool call, we need to continue the conversation by sending:
  * 1. The original user input
- * 2. The assistant's function_call
+ * 2. Every output item of the first response, in order (reasoning, messages, function calls)
  * 3. The function_call_output (tool result)
+ *
+ * Send the first request's tools again: tool definitions are part of the
+ * prefix, and on GPT-6.2 and later a changed prefix makes the API drop the
+ * replayed reasoning. Use `toolChoice: 'none'` to stop further calls instead
+ * of removing the tools.
  *
  * @param {Object} env - Environment bindings
  * @param {Object} options - Request options
@@ -778,6 +789,8 @@ export function transformOpenAIStreamWithTools(openaiStream, { onToolCall = null
  * @param {Array} options.conversation - Conversation history array
  * @param {number|null} options.maxTokens - Max output tokens
  * @param {string} options.verbosity - Text verbosity level
+ * @param {Array|null} options.tools - The first request's tool definitions, unchanged
+ * @param {string|null} options.toolChoice - Tool choice for this request (sent only with tools)
  * @param {string|null} options.user - Optional end-user identifier for abuse monitoring
  * @param {number|null} options.timeoutMs - Deadline for the whole stream (null = OPENAI_TIMEOUT_MS, default 120s)
  * @param {string|null} options.requestId - Request ID for failure logs (default: telemetry.requestId)
@@ -789,6 +802,8 @@ export async function callOpenAIResponsesStreamWithConversation(env, {
   maxTokens = 400,
   verbosity = 'medium',
   reasoningEffort = null,
+  tools = null,
+  toolChoice = null,
   user = null,
   signal,
   timeoutMs = null,
@@ -817,6 +832,18 @@ export async function callOpenAIResponsesStreamWithConversation(env, {
     body.user = resolvedUser;
   }
 
+  if (Array.isArray(tools) && tools.length > 0) {
+    body.tools = tools;
+    if (toolChoice) {
+      body.tool_choice = toolChoice;
+    }
+  }
+
+  const promptCacheOptions = resolvePromptCacheOptions(model);
+  if (promptCacheOptions) {
+    body.prompt_cache_options = promptCacheOptions;
+  }
+
   console.log('[openaiResponsesStream] Starting continuation request', {
     url,
     provider,
@@ -841,16 +868,34 @@ export async function callOpenAIResponsesStreamWithConversation(env, {
 /**
  * Build conversation array for tool continuation
  *
+ * Given the first response's output items, the continuation repeats the
+ * original input and every item in its original order, then appends the tool
+ * results: reasoning models keep their reasoning across the call only this
+ * way. Without output items it falls back to the visible text and tool calls.
+ *
  * @param {string} userInput - Original user message
  * @param {Array} toolCalls - Tool calls from assistant [{ callId, name, arguments }]
  * @param {Array} toolResults - Tool results [{ callId, result }]
- * @param {string} [initialAssistantText] - Assistant text emitted before tool calls
+ * @param {string} [initialAssistantText] - Assistant text emitted before tool calls (fallback only)
+ * @param {Array|null} [outputItems] - The first response's output items, as streamed
  * @returns {Array} Conversation array for OpenAI Responses API
  */
-export function buildToolContinuationConversation(userInput, toolCalls, toolResults, initialAssistantText = '') {
+export function buildToolContinuationConversation(userInput, toolCalls, toolResults, initialAssistantText = '', outputItems = null) {
   const conversation = [
     { role: 'user', content: userInput }
   ];
+
+  const replayItems = Array.isArray(outputItems)
+    ? outputItems.filter(item => item && typeof item === 'object').map(toReplayableItem)
+    : [];
+  if (replayItems.length > 0) {
+    conversation.push(...replayItems);
+    for (const tc of toolCalls) {
+      const output = buildFunctionCallOutput(tc, toolResults);
+      if (output) conversation.push(output);
+    }
+    return conversation;
+  }
 
   if (typeof initialAssistantText === 'string' && initialAssistantText.trim()) {
     conversation.push({ role: 'assistant', content: initialAssistantText });
@@ -866,18 +911,28 @@ export function buildToolContinuationConversation(userInput, toolCalls, toolResu
       arguments: typeof tc.arguments === 'string' ? tc.arguments : JSON.stringify(tc.arguments)
     });
 
-    // Find matching result
-    const result = toolResults.find(r => r.callId === tc.callId);
-    if (result) {
-      conversation.push({
-        type: 'function_call_output',
-        call_id: tc.callId,
-        output: typeof result.result === 'string' ? result.result : JSON.stringify(result.result)
-      });
-    }
+    const output = buildFunctionCallOutput(tc, toolResults);
+    if (output) conversation.push(output);
   }
 
   return conversation;
+}
+
+function buildFunctionCallOutput(toolCall, toolResults) {
+  const result = toolResults.find(r => r.callId === toolCall.callId);
+  if (!result) return null;
+  return {
+    type: 'function_call_output',
+    call_id: toolCall.callId,
+    output: typeof result.result === 'string' ? result.result : JSON.stringify(result.result)
+  };
+}
+
+/** Output items are valid input as they stand, except for output-only provenance. */
+function toReplayableItem(item) {
+  const replayable = { ...item };
+  delete replayable.created_by;
+  return replayable;
 }
 
 export default {

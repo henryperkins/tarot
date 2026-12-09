@@ -348,6 +348,34 @@ describe('callOpenAIResponses request body construction', () => {
     assert.equal(capturedRequest.body.text.verbosity, 'medium');
   });
 
+  // GPT-5.6 and later write each request to the prompt cache at 1.25x the input
+  // rate unless caching is explicit; explicit mode without breakpoints writes nothing.
+  test('turns off implicit cache writes on models that bill them, including the default', async () => {
+    const { callOpenAIResponses } = await import('../functions/lib/openaiResponses.js');
+    const sent = [];
+    for (const model of [undefined, 'gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-5.6-terra', 'gpt-6-astra']) {
+      await callOpenAIResponses({ OPENAI_API_KEY: 'test-key', ...(model ? { OPENAI_MODEL: model } : {}) },
+        { instructions: 'System prompt', input: 'User input' });
+      sent.push([capturedRequest.body.model, capturedRequest.body.prompt_cache_options]);
+    }
+    assert.deepStrictEqual(sent, [
+      ['gpt-6.2-sol', { mode: 'explicit' }],
+      ['gpt-6.2-sol', { mode: 'explicit' }],
+      ['gpt-6.1-sol', { mode: 'explicit' }],
+      ['gpt-5.6-terra', { mode: 'explicit' }],
+      ['gpt-6-astra', { mode: 'explicit' }]
+    ]);
+  });
+
+  test('sends no cache options to models before GPT-5.6, which neither support nor bill them', async () => {
+    const { callOpenAIResponses } = await import('../functions/lib/openaiResponses.js');
+    for (const model of ['gpt-5.5', 'gpt-5.4', 'gpt-5', 'gpt-4.1-mini']) {
+      await callOpenAIResponses({ OPENAI_API_KEY: 'test-key', OPENAI_MODEL: model },
+        { instructions: 'System prompt', input: 'User input' });
+      assert.equal(Object.hasOwn(capturedRequest.body, 'prompt_cache_options'), false, model);
+    }
+  });
+
   test('omits max_output_tokens when maxTokens is null', async () => {
     const { callOpenAIResponses } = await import('../functions/lib/openaiResponses.js');
 
